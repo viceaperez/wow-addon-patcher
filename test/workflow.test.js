@@ -1,0 +1,258 @@
+"use strict";
+// End-to-end: every command against a fake install (see fixture.js).
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs"), path = require("path");
+const { execFileSync } = require("child_process");
+const { Fixture } = require("./fixture");
+
+function setup(t) {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  const r = f.run("adopt", "Foo");
+  assert.equal(r.code, 0, r.out);
+  return f;
+}
+const ok = (r, re) => { assert.equal(r.code, 0, r.out); if (re) assert.match(r.out, re); return r; };
+const fails = (r, re) => { assert.notEqual(r.code, 0, r.out); if (re) assert.match(r.out, re); return r; };
+const migrations = f => fs.readdirSync(path.join(f.store, "Foo", "migrations")).map(n => n.replace(/^\d{8}T\d+-/, ""));
+
+// A migration made in work/ and deployed.
+function addWorkMigration(f, title, rel, line, text) {
+  ok(f.run("edit", "Foo"));
+  f.editLine(rel, line, text, f.work(rel));
+  ok(f.run("capture", "Foo", "--title", title));
+}
+
+test("adopt records the package, its upstream project and vendor version", t => {
+  const f = setup(t);
+  const meta = JSON.parse(fs.readFileSync(path.join(f.store, "Foo", "addon.json"), "utf8"));
+  assert.deepEqual(meta.folders, ["Foo", "Foo_Data"]);
+  assert.deepEqual(meta.project, { source: "CurseForge", id: 4242, url: "https://example.invalid/foo" });
+  assert.equal(meta.vendor.version, "1.0.0");
+  assert.equal(meta.vendor.fileId, 100);
+  ok(f.run("status"), /Foo +stock \(no active migrations\) \| vendor 1\.0\.0/);
+  ok(f.run("addons"), /Foo +4242 +Foo-1\.0\.0\.zip +managed as Foo/);
+});
+
+test("capture --from-game, then the game already has it", t => {
+  const f = setup(t);
+  f.editLine("Foo/Core.lua", 5, "local core5 = 'patched'");
+  ok(f.run("status"), /changed in game/);
+  ok(f.run("capture", "Foo", "--from-game", "--title", "Patch core"), /applied; the game already has it; log it in notes\/Foo\.md/);
+  ok(f.run("status"), /Foo +built \| .*1 active of 1/);
+  const m = ok(f.run("list", "Foo")).out;
+  assert.match(m, /active +\d{8}T\d{6}-patch-core\n +Patch core\n +source: test A/);
+  const file = fs.readdirSync(path.join(f.store, "Foo", "migrations"))[0];
+  const text = fs.readFileSync(path.join(f.store, "Foo", "migrations", file), "utf8");
+  assert.match(text, /^# Session: session-A$/m);
+  assert.match(text, /^diff --git a\/Foo\/Core\.lua b\/Foo\/Core\.lua$/m);
+});
+
+test("capture needs a title and a source", t => {
+  const f = setup(t);
+  f.editLine("Foo/Core.lua", 5, "x");
+  fails(f.run("capture", "Foo", "--from-game"), /title is required/);
+  fails(f.run({ WAP_SOURCE: "" }, "capture", "Foo", "--from-game", "--title", "x"), /say who is making this change/);
+});
+
+test("edit / capture / deploy / revert, patching two folders of one package", t => {
+  const f = setup(t);
+  ok(f.run("edit", "Foo"));
+  f.editLine("Foo/UI.lua", 3, "local ui3 = 'work'", f.work("Foo/UI.lua"));
+  f.editLine("Foo_Data/Data.lua", 7, "local data7 = 'work'", f.work("Foo_Data/Data.lua"));
+  ok(f.run("capture", "Foo", "--title", "Work edit"), /applied; deploy Foo/);
+  assert.doesNotMatch(f.read("Foo/UI.lua"), /'work'/);
+  ok(f.run("status"), /older build \(deploy\)|stock \(deploy\)/);
+  ok(f.run("deploy", "Foo"), /deployed \(2 files\)/);
+  assert.match(f.read("Foo/UI.lua"), /local ui3 = 'work'\r\n/);
+  assert.match(f.read("Foo_Data/Data.lua"), /local data7 = 'work'\r\n/);
+  ok(f.run("status"), /Foo +built/);
+  ok(f.run("revert", "Foo"), /stock files back \(2 files\)/);
+  assert.doesNotMatch(f.read("Foo/UI.lua"), /'work'/);
+  ok(f.run("status"), /stock \(deploy\)/);
+});
+
+test("copies are deployed, and removed with their empty folder when the migration is disabled", t => {
+  const f = setup(t);
+  ok(f.run("edit", "Foo"));
+  f.editLine("Foo/Foo.toc", 4, "Libs\\MyLib\\MyLib.lua", f.work("Foo/Foo.toc"));
+  ok(f.run("capture", "Foo", "--title", "Load MyLib", "--copy", "lib/MyLib -> Foo/Libs/MyLib"));
+  ok(f.run("deploy", "Foo"));
+  assert.ok(fs.existsSync(f.path("Foo/Libs/MyLib/MyLib.lua")));
+  ok(f.run("status"), /Foo +built/);
+  fs.rmSync(f.path("Foo/Libs"), { recursive: true });
+  ok(f.run("status"), /built, copies missing/);
+  ok(f.run("set", "Foo", "mylib", "status=disabled", "note=testing", "note=twice"));
+  const text = ok(f.run("show", "Foo", "mylib"));
+  ok(f.run("deploy", "Foo"));
+  assert.ok(!fs.existsSync(f.path("Foo/Libs")), "Libs folder left behind");
+  ok(f.run("status"), /stock \(no active migrations\)/);
+  ok(f.run("set", "Foo", "mylib", "status=active"));
+  ok(f.run("deploy", "Foo"));
+  assert.ok(fs.existsSync(f.path("Foo/Libs/MyLib/MyLib.lua")));
+  fails(f.run("set", "Foo", "mylib", "status=bogus"), /status must be one of/);
+  void text;
+});
+
+test("set keeps every note= given", t => {
+  const f = setup(t);
+  addWorkMigration(f, "One", "Foo/Core.lua", 2, "x");
+  ok(f.run("set", "Foo", "one", "note=first", "note=second", "upstream=https://example.invalid/pr/1"));
+  const out = ok(f.run("show", "Foo", "one")).out;
+  assert.match(out, /# Notes: first\n# Notes: second/);
+  assert.match(out, /# Upstream: https:\/\/example\.invalid\/pr\/1/);
+});
+
+test("two sessions: an edit is carried onto a migration that landed meanwhile; a same-line clash is refused", t => {
+  const f = setup(t);
+  ok(f.run("deploy", "Foo"));
+  ok(f.run("edit", "Foo"));
+  f.editLine("Foo/UI.lua", 10, "local ui10 = 'A'", f.work("Foo/UI.lua"));
+  f.editLine("Foo/Core.lua", 20, "local core20 = 'B'");
+  ok(f.run({ WAP_SOURCE: "test B" }, "capture", "Foo", "--from-game", "--title", "B edit"));
+  ok(f.run("capture", "Foo", "--title", "A edit"), /carried onto it cleanly/);
+  assert.deepEqual(migrations(f), ["b-edit.patch", "a-edit.patch"]);
+
+  ok(f.run("deploy", "Foo"));
+  ok(f.run("edit", "Foo"));
+  f.editLine("Foo/Core.lua", 20, "local core20 = 'A2'", f.work("Foo/Core.lua"));
+  f.editLine("Foo/Core.lua", 20, "local core20 = 'B2'");
+  ok(f.run({ WAP_SOURCE: "test B" }, "capture", "Foo", "--from-game", "--title", "B2"));
+  fails(f.run("capture", "Foo", "--title", "A2"), /conflicts with a migration added since it started/);
+  assert.match(fs.readFileSync(f.work("Foo/Core.lua"), "utf8"), /'A2'/, "refused capture lost the edit");
+  fails(f.run("edit", "Foo"), /edits not captured yet/);
+});
+
+test("capture --from-game doesn't undo a migration that was built but not deployed", t => {
+  const f = setup(t);
+  ok(f.run("deploy", "Foo"));
+  addWorkMigration(f, "Undeployed", "Foo/Core.lua", 3, "local core3 = 'built'");
+  f.editLine("Foo/UI.lua", 3, "local ui3 = 'game'");
+  ok(f.run("capture", "Foo", "--from-game", "--title", "In game"), /not other migrations built since the last deploy/);
+  ok(f.run("status"), /older build \(deploy\)/);
+  ok(f.run("deploy", "Foo"));
+  assert.match(f.read("Foo/Core.lua"), /'built'/);
+  assert.match(f.read("Foo/UI.lua"), /'game'/);
+  ok(f.run("status"), /Foo +built/);
+});
+
+test("new migrations always sort after existing ones", t => {
+  const f = setup(t);
+  for (const n of ["zeta", "alpha", "mid"]) addWorkMigration(f, n, "Foo/Core.lua", 10, `local core10 = '${n}'`);
+  assert.deepEqual(migrations(f), ["zeta.patch", "alpha.patch", "mid.patch"]);
+});
+
+test("add: a diff made in a fork, paths relative to the addon folder", t => {
+  const f = setup(t);
+  const fork = path.join(f.root, "fork");
+  fs.mkdirSync(fork);
+  const git = (...a) => execFileSync("git", ["-c", "core.autocrlf=false", "-C", fork, ...a], { encoding: "utf8" });
+  git("init", "-q");
+  fs.copyFileSync(f.path("Foo/Core.lua"), path.join(fork, "Core.lua"));
+  git("add", "."); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "stock");
+  f.editLine("Foo/Core.lua", 8, "local core8 = 'fork'", path.join(fork, "Core.lua"));
+  fs.writeFileSync(path.join(f.root, "fork.diff"), git("diff"));
+  ok(f.run("add", "Foo", path.join(f.root, "fork.diff"), "--directory", "Foo", "--title", "Fork fix", "--origin", "fork fix/x"), /applied/);
+  ok(f.run("deploy", "Foo"));
+  assert.match(f.read("Foo/Core.lua"), /local core8 = 'fork'\r\n/);
+  fails(f.run("add", "Foo", path.join(f.root, "fork.diff"), "--directory", "Foo", "--title", "Again"), /doesn't apply/);
+});
+
+test("sync after an update: re-applies, notices a migration upstream shipped", t => {
+  const f = setup(t);
+  addWorkMigration(f, "Keep", "Foo/Core.lua", 4, "local core4 = 'ours'");
+  addWorkMigration(f, "Shipped", "Foo/UI.lua", 6, "local ui6 = 'fixed'");
+  ok(f.run("deploy", "Foo"));
+  const ui = f.read("Foo/UI.lua").split("\r\n");
+  f.installStock("1.1.0", 101, { "Foo/UI.lua": ui.slice(0, -1), "Foo/NewFile.lua": ["-- new"] });
+  ok(f.run("status"), /new version \(sync\)/);
+  const r = ok(f.run("sync", "Foo"));
+  assert.match(r.out, /shipped +ALREADY IN VENDOR/);
+  assert.match(r.out, /vendor 1\.1\.0 recorded, migrations re-applied, deployed/);
+  assert.match(f.read("Foo/Core.lua"), /'ours'/);
+  ok(f.run("status"), /Foo +built \| vendor 1\.1\.0 .*PROBLEMS: .*shipped/);
+  ok(f.run("set", "Foo", "shipped", "status=upstreamed"));
+  ok(f.run("build", "Foo"), /shipped +upstreamed/);
+  ok(f.run("status"), /Foo +built \| vendor 1\.1\.0 \| 1 active of 2 migrations$/m);
+  const meta = JSON.parse(fs.readFileSync(path.join(f.store, "Foo", "addon.json"), "utf8"));
+  assert.deepEqual(meta.vendorHistory.map(v => [v.version, v.fileId]), [["1.0.0", 100], ["1.1.0", 101]]);
+});
+
+test("a new version is detected from the toc even without a file id change", t => {
+  const f = setup(t);
+  ok(f.run("deploy", "Foo"));
+  f.editLine("Foo/Foo_Vanilla.toc", 3, "## Version: 1.0.1");
+  ok(f.run("status"), /new version \(sync\)/);
+});
+
+test("conflicting update: nothing deployed; fix, resolve, capture rewrites the migration in place", t => {
+  const f = setup(t);
+  addWorkMigration(f, "Touch line 12", "Foo/Core.lua", 12, "local core12 = 'ours'");
+  ok(f.run("deploy", "Foo"));
+  const core = f.read("Foo/Core.lua").split("\r\n");
+  core[11] = "local core12 = 'theirs'";
+  f.installStock("2.0.0", 200, { "Foo/Core.lua": core.slice(0, -1) });
+  fails(f.run("sync", "Foo"), /NOT deployed, a migration failed/);
+  assert.match(f.read("Foo/Core.lua"), /'theirs'/);
+  ok(f.run("status"), /PROBLEMS: .*touch-line-12/);
+  ok(f.run("fix", "Foo", "touch-line-12"), /CONFLICTS in Foo\/Core\.lua/);
+  fails(f.run("capture", "Foo"), /conflict markers left/);
+  const w = f.work("Foo/Core.lua");
+  const resolved = fs.readFileSync(w, "utf8").replace(/<<<<<<< [^\n]*\n[\s\S]*?=======\r?\n([\s\S]*?)>>>>>>> [^\n]*\n/, "local core12 = 'both'\r\n");
+  fs.writeFileSync(w, resolved);
+  ok(f.run("capture", "Foo"), /touch-line-12 \(rewritten\): applied/);
+  const show = ok(f.run("show", "Foo", "touch-line-12")).out;
+  assert.match(show, /# Title: Touch line 12/);
+  assert.match(show, /refreshed onto vendor 2\.0\.0 by test A/);
+  ok(f.run("deploy", "Foo"));
+  assert.match(f.read("Foo/Core.lua"), /local core12 = 'both'\r\n/);
+  ok(f.run("status"), /Foo +built \| vendor 2\.0\.0/);
+});
+
+test("adopt from a git repo: stock from one ref, its commits up to another become migrations", t => {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  const repo = path.join(f.root, "foo-repo");
+  fs.mkdirSync(repo);
+  const git = (...a) => execFileSync("git", ["-c", "core.autocrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", "-C", repo, ...a], { encoding: "utf8" });
+  git("init", "-q", "-b", "stock");
+  fs.cpSync(f.path("Foo"), repo, { recursive: true });
+  git("add", "."); git("commit", "-qm", "Foo 1.0.0");
+  git("checkout", "-qb", "patched");
+  f.editLine("Foo/Core.lua", 1, "local core1 = 'one'", path.join(repo, "Core.lua"));
+  git("commit", "-qam", "First fix (Foo 1.0.0)", "-m", "Why it was needed.");
+  f.editLine("Foo/UI.lua", 1, "local ui1 = 'two'", path.join(repo, "UI.lua"));
+  git("commit", "-qam", "Second fix");
+  fs.cpSync(repo, f.path("Foo"), { recursive: true, filter: s => !s.includes(".git") });
+  const r = ok(f.run("adopt", "Foo", "--repo", repo, "--stock", "stock", "--patched", "patched", "--source", "importer"));
+  assert.match(r.out, /2 migrations imported\); game: built/);
+  assert.deepEqual(migrations(f), ["first-fix.patch", "second-fix.patch"]);
+  assert.match(ok(f.run("show", "Foo", "first-fix")).out, /# Source: importer\n[\s\S]*# Notes: Why it was needed\./);
+  ok(f.run("revert", "Foo"));
+  assert.doesNotMatch(f.read("Foo/Core.lua"), /'one'/);
+});
+
+test("adopt refuses twice, unknown folders, and leaves nothing half-made", t => {
+  const f = setup(t);
+  fails(f.run("adopt", "Foo"), /already adopted/);
+  fails(f.run("adopt", "Nope"), /not installed/);
+  assert.ok(!fs.existsSync(path.join(f.store, "Nope")));
+  fails(f.run("adopt", "Foo_Data", "--key", "Other", "--repo", path.join(f.root, "missing"), "--stock", "x"));
+  assert.ok(!fs.existsSync(path.join(f.store, "Other")));
+});
+
+test("a running lock blocks a second writer", t => {
+  const f = setup(t);
+  fs.writeFileSync(path.join(f.store, "Foo", ".lock"), JSON.stringify({ pid: process.pid, time: Date.now(), owner: "other" }));
+  fails(f.run("build", "Foo"), /locked by another run/);
+  fs.writeFileSync(path.join(f.store, "Foo", ".lock"), JSON.stringify({ pid: process.pid, time: Date.now() - 3600e3 }));
+  ok(f.run("build", "Foo"));
+});
+
+test("help and unknown commands", t => {
+  const f = setup(t);
+  ok(f.run("help"), /capture <project>/);
+  fails(f.run("bogus"));
+  fails(f.run("list", "Nope"), /no project "Nope"/);
+});

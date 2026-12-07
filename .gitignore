@@ -1,0 +1,4 @@
+node_modules/
+# a local config and store never belong in the repo
+wow-addon-patcher.json
+addon-patches/

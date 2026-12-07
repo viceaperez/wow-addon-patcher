@@ -1,0 +1,132 @@
+# wow-addon-patcher
+
+Keep your changes to installed World of Warcraft addons as **ordered migrations on top of the stock files**, and
+re-apply them after every addon update.
+
+You fix a bug in someone else's addon, or make it talk to another addon. Then the addon manager installs a new
+version and your change is gone. wow-addon-patcher records the stock files of each addon you patch, keeps each change
+as a small patch file that says who made it and why, and puts stock + patches back into the game after an update. It
+also tells you when the addon's author has shipped your fix.
+
+- One **project** per patched addon, covering every folder its package installs.
+- Each change is a **migration**: a patch file with a header (title, who made it, status, upstream PR). Migrations
+  apply in creation order. Several people or tools can add them to the same addon without stepping on each other:
+  an edit started on an older build is carried onto the current one (3-way merge), and refused only on a real clash.
+- **After an update**, `sync` snapshots the new stock files and re-applies the migrations. One the author already
+  shipped is flagged; one that no longer applies is left out and can be repaired in place with `fix`.
+- The game's AddOns folder is only a **deployment target**: only files your migrations change are written, and hand
+  edits there are detected rather than overwritten.
+- Knows which project and file the **CurseForge app** installed for each folder (other addon managers can be added
+  as vendor sources).
+
+Requires Node.js 20+ and git. No dependencies.
+
+## Setup
+```
+git clone https://github.com/viceaperez/wow-addon-patcher
+```
+Create `wow-addon-patcher.json` in the folder you'll run it from (or any parent folder; or pass `--config`):
+```json
+{
+  "addons": "C:/Program Files (x86)/World of Warcraft/_retail_/Interface/AddOns",
+  "store": "addon-patches",
+  "tocSuffixes": ["_Mainline"]
+}
+```
+| Key | |
+|---|---|
+| `addons` | the client's `Interface/AddOns` folder |
+| `store` | where projects are kept (default `addon-patches`). Keep it out of public repos: patches contain bits of the addons' code |
+| `root` | base folder for the source side of `# Copy:` lines (default: the config's folder) |
+| `tocSuffixes` | toc suffixes of your client, most specific first (`_Mainline`, `_Vanilla`, `_Cata`...); used to read the installed version |
+| `vendorSource` | `{ "type": "curseforge", "manifest": "<path to AddonGameInstance.json>" }` (the default finds the CurseForge app's file on Windows), or `{ "type": "none" }` |
+| `sessionEnv` | environment variables that identify who/what runs a command, recorded in each migration (default `["WAP_SESSION"]`) |
+| `docTemplate` | optional notes file per project to remind you about, e.g. `"docs/{key}.md"` |
+
+Environment overrides: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_SOURCE` (default `--source`).
+
+Run it as `node <clone>/bin/wow-addon-patcher.js <command>` (or `npm link` in the clone for a `wow-addon-patcher`
+command).
+
+## Use
+```
+wow-addon-patcher adopt Questie                  # start managing an installed (stock) addon
+wow-addon-patcher edit Questie                   # <store>/Questie/work/ = the current build
+   ... edit work/Questie/... ...
+wow-addon-patcher capture Questie --title "Don't error on nil quest" --source me
+wow-addon-patcher deploy Questie                 # write it into the game
+```
+Quick loop: edit the file in the game folder, `/reload`, test, then `capture <project> --from-game --title ...`.
+
+After an addon update:
+```
+wow-addon-patcher status                         # "new version (sync)"
+wow-addon-patcher sync
+```
+- `ALREADY IN VENDOR`: the author shipped that change: `set <project> <migration> status=upstreamed`.
+- `FAILED`: nothing is deployed for that addon (the game runs the new stock version). `fix <project> <migration>`
+  puts it in `work/` with conflict markers; resolve them, `capture`, `deploy`. The migration keeps its place and id.
+
+A fix developed in a fork of the addon (one branch per pull request) reaches your game as a migration:
+```
+git -c core.autocrlf=false diff upstream/main my-fix > my-fix.diff
+wow-addon-patcher add Questie my-fix.diff --directory Questie --title "..." --source me --upstream <PR url>
+```
+`--directory` is the AddOns path the diff's paths are relative to. Keep the addon's line endings: make diffs with
+`core.autocrlf=false`.
+
+Already keep an addon's patches in git? `adopt <Folder> --repo <repo> --stock <ref> --patched <ref> --source me`
+takes the stock files from one ref and turns each commit up to the other into a migration.
+
+## Commands
+| | |
+|---|---|
+| `status [project...]` | state in the game: built / stock / older build / new version / changed in game, plus failing migrations |
+| `list [project...]` / `show <project> <migration>` | migrations with status, source, upstream / one in full |
+| `adopt <Folder> [--key] [--doc] [--repo --stock [--patched --source]]` | start managing an installed addon |
+| `edit <project>` | scratch checkout of the current build in `work/` |
+| `capture <project> --title --source [--from-game] [--origin] [--upstream] [--copy "src -> dst"] [--note]` | edits → a new migration (or, after `fix`, the repaired one) |
+| `add <project> <diff> --title --source [--directory] [-p N]` | a diff made elsewhere → a migration |
+| `fix <project> <migration>` | repair a migration that no longer applies |
+| `set <project> <migration> status=... upstream=... note=...` | change a migration's header |
+| `build [project...]` | rebuild and report, without touching the game |
+| `deploy [project...] [--partial] [--force]` | put the build in the game |
+| `revert [project...]` | put the stock files back |
+| `sync [project...] [--partial]` | after an update: new stock snapshot, re-apply, deploy |
+| `addons` | installed addons the vendor source knows, and which are managed |
+
+Projects can be named by key, by any of their folders, or by their CurseForge project id. Commands that write take a
+per-project lock.
+
+## Migration files
+```
+# Title: one line: what and why
+# Source: who made it
+# Session: id of the run that made it (from sessionEnv)
+# Created: 2026-01-31
+# Status: active | disabled | upstreamed | dropped
+# Origin: where it was developed (a fork branch)
+# Upstream: the pull request or issue
+# Copy: libs/MyLib -> SomeAddon/Libs/MyLib      (repeatable; copied in at deploy, never part of the patch)
+# Notes: free text                               (repeatable)
+#
+diff --git a/SomeAddon/Core.lua b/SomeAddon/Core.lua
+...
+```
+Paths are relative to `Interface/AddOns`, so one project can patch all the folders of its package. File names start
+with a UTC timestamp; a new migration always sorts last.
+
+## Store layout
+`<store>/<project>/`: `addon.json` (upstream project, folders, vendor version and history), `migrations/`,
+`vendor.git` (a bare git repo: `vendor` = stock snapshots, `build` = vendor + active migrations, `refs/deployed` =
+what the game holds), `work/` (scratch checkout).
+
+## Development
+`npm test` runs the suite against a generated fake install (no game or addon manager needed).
+Layout: `src/git.js` (git adapter), `config.js`, `toc.js`, `migration.js` / `migration-set.js` (file format, ordering),
+`project.js` (store), `builder.js`, `game.js` (state, deploy, revert), `vendor.js` (stock snapshots),
+`work.js`, `patching.js`, `sources/` (vendor sources), `commands/` (one module per group, each command
+`{ name, usage, summary, run(ctx, args, opts) }`).
+
+## License
+MIT

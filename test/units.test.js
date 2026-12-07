@@ -1,0 +1,100 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs"), os = require("os"), path = require("path");
+const { Migration } = require("../src/migration");
+const { MigrationSet, stamp, unstamp, slugify } = require("../src/migration-set");
+const { tocVersions } = require("../src/toc");
+const { loadConfig } = require("../src/config");
+const { parseArgs } = require("../src/cli");
+const { CurseForgeSource } = require("../src/sources/curseforge");
+const { createVendorSource } = require("../src/sources");
+
+const tmp = t => { const d = fs.mkdtempSync(path.join(os.tmpdir(), "wap-unit-")); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+
+test("migration header round-trips and keeps the patch bytes", () => {
+  const body = Buffer.from("diff --git a/Foo/a.lua b/Foo/a.lua\r\n--- a/Foo/a.lua\r\n+++ b/Foo/a.lua\r\n@@ -1 +1 @@\r\n-x\r\n+y\r\n");
+  const m = new Migration("/x/20260101T000000-a.patch", { Title: "T", Status: "active", Copy: ["a -> b"], Notes: ["n1", "n2"], Custom: "c" }, body);
+  const back = Migration.parse(m.file, m.serialize());
+  assert.deepEqual(back.header, m.header);
+  assert.ok(back.body.equals(body));
+  assert.deepEqual(back.copies, [["a", "b"]]);
+  assert.deepEqual(back.files, ["Foo/a.lua"]);
+  assert.equal(back.id, "20260101T000000-a");
+});
+
+test("withChanges validates status and appends notes", () => {
+  const m = new Migration("/x/a.patch", { Title: "T" }, Buffer.alloc(0));
+  const c = m.withChanges({ status: "disabled" }).withChanges({ note: "a" }).withChanges({ Note: "b" });
+  assert.equal(c.status, "disabled");
+  assert.deepEqual(c.header.Notes, ["a", "b"]);
+  assert.equal(m.status, "active", "original unchanged");
+  assert.throws(() => m.withChanges({ status: "nope" }), /status must be one of/);
+});
+
+test("ids: timestamps parse back, both formats", () => {
+  const d = new Date(Date.UTC(2026, 0, 31, 15, 30, 42));
+  assert.equal(stamp(d), "20260131T153042");
+  assert.equal(unstamp("20260131T153042-x.patch").getTime(), d.getTime());
+  assert.equal(unstamp("20260131T1530-x.patch").getTime(), Date.UTC(2026, 0, 31, 15, 30));
+  assert.throws(() => unstamp("nope"));
+  assert.equal(slugify("LibX: don't write (1.2)!"), "libx-don-t-write-1-2");
+});
+
+test("MigrationSet.create keeps order even with clock skew or same second", t => {
+  const set = new MigrationSet(tmp(t));
+  const when = new Date(Date.UTC(2026, 0, 1));
+  set.create("b", { Title: "b" }, Buffer.alloc(0), when);
+  set.create("a", { Title: "a" }, Buffer.alloc(0), when);
+  set.create("c", { Title: "c" }, Buffer.alloc(0), new Date(Date.UTC(2025, 0, 1)));
+  assert.deepEqual(set.all().map(m => m.title), ["b", "a", "c"]);
+  assert.throws(() => set.find("zzz"), /no migration/);
+});
+
+test("toc versions: configured client suffix first, then plain", t => {
+  const d = path.join(tmp(t), "Foo");
+  fs.mkdirSync(d);
+  fs.writeFileSync(path.join(d, "Foo.toc"), "## Version: plain\n");
+  fs.writeFileSync(path.join(d, "Foo_Mainline.toc"), "## Version: main\r\n");
+  fs.writeFileSync(path.join(d, "Foo_Vanilla.toc"), "## Version: vanilla\n");
+  assert.deepEqual(Object.values(tocVersions(d, ["_Vanilla"])), ["vanilla", "plain", "main"]);
+  assert.deepEqual(Object.values(tocVersions(d, []))[0], "plain");
+  assert.deepEqual(tocVersions(path.join(d, "missing")), {});
+});
+
+test("config: file found upward, paths relative to it, env overrides", t => {
+  const d = tmp(t);
+  fs.mkdirSync(path.join(d, "a", "b"), { recursive: true });
+  fs.writeFileSync(path.join(d, "wow-addon-patcher.json"), JSON.stringify({ addons: "game/AddOns", store: "s", sessionEnv: ["MY_ID"] }));
+  const c = loadConfig({ cwd: path.join(d, "a", "b"), env: { MY_ID: "42", WAP_SOURCE: "me" } });
+  assert.equal(c.addons, path.join(d, "game", "AddOns"));
+  assert.equal(c.store, path.join(d, "s"));
+  assert.equal(c.session, "42");
+  assert.equal(c.defaultSource, "me");
+  const o = loadConfig({ cwd: path.join(d, "a"), env: { WAP_ADDONS: "/elsewhere", WAP_STORE: "x" } });
+  assert.equal(o.addons, path.resolve(d, "/elsewhere"));
+  assert.equal(o.store, path.join(d, "x"));
+});
+
+test("args: repeatable --copy/--note, --k=v, -p", () => {
+  const { args, opts } = parseArgs(["Foo", "--title", "T", "--copy", "a -> b", "--copy=c -> d", "--from-game", "-p", "2", "--note", "n"]);
+  assert.deepEqual(args, ["Foo"]);
+  assert.deepEqual(opts, { title: "T", copy: ["a -> b", "c -> d"], "from-game": true, p: "2", note: ["n"] });
+});
+
+test("CurseForge source picks the instance holding the AddOns folder", t => {
+  const d = tmp(t);
+  const manifest = path.join(d, "m.json");
+  const entry = (id, folder) => ({ addonID: id, name: folder, installedFile: { id: id * 10, fileName: `${folder}.zip`, modules: [{ foldername: folder }] } });
+  fs.writeFileSync(manifest, JSON.stringify([
+    { installPath: path.join(d, "retail"), installedAddons: [entry(1, "A")] },
+    { installPath: path.join(d, "classic") + path.sep, installedAddons: [entry(2, "B")] },
+  ]));
+  const s = new CurseForgeSource({ manifest }, path.join(d, "classic", "Interface", "AddOns"));
+  assert.deepEqual(s.list().map(e => e.projectId), [2]);
+  assert.equal(s.byFolder("B").fileId, 20);
+  assert.equal(s.byFolder("A"), null);
+  assert.equal(new CurseForgeSource({ manifest: path.join(d, "missing.json") }, d).list().length, 0);
+  assert.equal(createVendorSource({ type: "none" }).byFolder("B"), null);
+  assert.throws(() => createVendorSource({ type: "nope" }), /unknown vendorSource/);
+});

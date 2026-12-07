@@ -1,0 +1,10 @@
+"use strict";
+// Every command is { name, usage, summary, run(ctx, args, opts) }. Adding one = adding it to a module listed here.
+const commands = [
+  ...require("./inspect"),
+  ...require("./deploy"),
+  ...require("./change"),
+  ...require("./adopt"),
+];
+
+module.exports = Object.fromEntries(commands.map(c => [c.name, c]));

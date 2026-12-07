@@ -1,0 +1,55 @@
+"use strict";
+// Wires configuration to the services commands use. Built lazily: commands that don't touch the game folder
+// (list, show, set) work without one configured.
+const { loadConfig, requireAddons } = require("./config");
+const { ProjectStore } = require("./project");
+const { createVendorSource } = require("./sources");
+const { Vendor } = require("./vendor");
+const { GameFolder } = require("./game");
+
+class Context {
+  constructor({ config = loadConfig(), out = console.log } = {}) {
+    this.config = config;
+    this.store = new ProjectStore(config.store);
+    this.lines = [];
+    this.out = out;
+  }
+  get source() { return this._source || (this._source = createVendorSource(this.config.vendorSource, this.config.addons)); }
+  get vendor() {
+    return this._vendor || (this._vendor = new Vendor({ source: this.source, addonsDir: requireAddons(this.config), tocSuffixes: this.config.tocSuffixes }));
+  }
+  get game() {
+    return this._game || (this._game = new GameFolder({ addonsDir: requireAddons(this.config), root: this.config.root, vendor: this.vendor }));
+  }
+
+  // Who is making a change: --source, else WAP_SOURCE.
+  author(opts) {
+    const s = opts.source || this.config.defaultSource;
+    if (!s) throw new Error('say who is making this change: --source "<name>" (or set WAP_SOURCE)');
+    return s;
+  }
+  docFor(project) {
+    if (project.meta.doc) return project.meta.doc;
+    return this.config.docTemplate ? this.config.docTemplate.replace("{key}", project.key) : null;
+  }
+
+  // Runs fn for each project under its lock; an error in one doesn't stop the others.
+  each(projects, fn) {
+    for (const p of projects) {
+      let unlock;
+      try { unlock = p.lock(this.config.session); fn(p); }
+      catch (e) { this.report(p.key, `ERROR: ${e.message.split("\n")[0]}`); }
+      finally { if (unlock) unlock(); }
+    }
+  }
+  report(name, msg) { this.lines.push([name, msg]); }
+  log(line) { this.out(line); }
+  flush() {
+    for (const [n, m] of this.lines) this.out(`${n.padEnd(24)} ${m}`);
+    const failed = this.lines.some(([n, m]) => n === "ERROR" || /^ERROR|FAILED|INCOMPLETE|NOT deployed/.test(m));
+    this.lines = [];
+    return failed;
+  }
+}
+
+module.exports = { Context };
