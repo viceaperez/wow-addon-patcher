@@ -6,6 +6,7 @@ const { ProjectStore } = require("./project");
 const { createVendorSource } = require("./sources");
 const { Vendor } = require("./vendor");
 const { GameFolder } = require("./game");
+const { LinkSet } = require("./links");
 
 class Context {
   constructor({ config = loadConfig(), out = console.log } = {}) {
@@ -20,6 +21,10 @@ class Context {
   }
   get game() {
     return this._game || (this._game = new GameFolder({ addonsDir: requireAddons(this.config), root: this.config.root, vendor: this.vendor }));
+  }
+
+  get links() {
+    return this._links || (this._links = new LinkSet({ addonsDir: requireAddons(this.config), links: this.config.links }));
   }
 
   // Who is making a change: --source, else WAP_SOURCE.
