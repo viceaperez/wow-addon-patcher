@@ -159,6 +159,28 @@ test("add: a diff made in a fork, paths relative to the addon folder", t => {
   fails(f.run("add", "Foo", path.join(f.root, "fork.diff"), "--directory", "Foo", "--title", "Again"), /doesn't apply/);
 });
 
+test("add: an LF diff from a core.autocrlf=true repo is matched to the addon's CRLF files", t => {
+  const f = setup(t);
+  const fork = path.join(f.root, "lf-fork");
+  fs.mkdirSync(fork);
+  const git = (...a) => execFileSync("git", ["-c", "core.autocrlf=true", "-c", "user.name=t", "-c", "user.email=t@t", "-C", fork, ...a], { encoding: "utf8" });
+  git("init", "-q");
+  fs.copyFileSync(f.path("Foo/Core.lua"), path.join(fork, "Core.lua"));
+  git("add", "."); git("commit", "-qm", "stock");
+  f.editLine("Foo/Core.lua", 9, "local core9 = 'lf fork'", path.join(fork, "Core.lua"));
+  git("commit", "-qam", "fix");
+  const diff = execFileSync("git", ["-c", "core.autocrlf=false", "-C", fork, "diff", "HEAD~1", "HEAD"]);
+  assert.ok(!diff.includes("\r"), "fixture: the repo's diff should be LF");
+  const file = path.join(f.root, "lf.diff");
+  fs.writeFileSync(file, diff);
+  fails(f.run("add", "Foo", file, "--directory", "Foo", "--title", "Kept", "--keep-eol"), /doesn't apply/);
+  ok(f.run("add", "Foo", file, "--directory", "Foo", "--title", "LF fork fix"), /line endings matched to the addon's files: Foo\/Core\.lua[\s\S]*applied/);
+  ok(f.run("deploy", "Foo"));
+  const core = fs.readFileSync(f.path("Foo/Core.lua"), "latin1");
+  assert.match(core, /local core9 = 'lf fork'\r\n/);
+  assert.ok(!/[^\r]\n/.test(core), "a bare LF slipped into the CRLF file");
+});
+
 test("sync after an update: re-applies, notices a migration upstream shipped", t => {
   const f = setup(t);
   addWorkMigration(f, "Keep", "Foo/Core.lua", 4, "local core4 = 'ours'");

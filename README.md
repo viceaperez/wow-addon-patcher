@@ -72,8 +72,8 @@ A fix developed in a fork of the addon (one branch per pull request) reaches you
 git -c core.autocrlf=false diff upstream/main my-fix > my-fix.diff
 wow-addon-patcher add Questie my-fix.diff --directory Questie --title "..." --source me --upstream <PR url>
 ```
-`--directory` is the AddOns path the diff's paths are relative to. Keep the addon's line endings: make diffs with
-`core.autocrlf=false`.
+`--directory` is the AddOns path the diff's paths are relative to. Line endings are matched to the addon's files
+(a fork with `core.autocrlf=true` makes LF diffs of CRLF addons); `--keep-eol` applies the diff as it is.
 
 Already keep an addon's patches in git? `adopt <Folder> --repo <repo> --stock <ref> --patched <ref> --source me`
 takes the stock files from one ref and turns each commit up to the other into a migration.
@@ -86,7 +86,7 @@ takes the stock files from one ref and turns each commit up to the other into a 
 | `adopt <Folder> [--key] [--doc] [--repo --stock [--patched --source]]` | start managing an installed addon |
 | `edit <project>` | scratch checkout of the current build in `work/` |
 | `capture <project> --title --source [--from-game] [--origin] [--upstream] [--copy "src -> dst"] [--note]` | edits → a new migration (or, after `fix`, the repaired one) |
-| `add <project> <diff> --title --source [--directory] [-p N]` | a diff made elsewhere → a migration |
+| `add <project> <diff> --title --source [--directory] [-p N] [--keep-eol]` | a diff made elsewhere → a migration (line endings matched to the addon's files) |
 | `fix <project> <migration>` | repair a migration that no longer applies |
 | `set <project> <migration> status=... upstream=... note=...` | change a migration's header |
 | `build [project...]` | rebuild and report, without touching the game |
@@ -125,7 +125,7 @@ what the game holds), `work/` (scratch checkout).
 `npm test` runs the suite against a generated fake install (no game or addon manager needed).
 Layout: `src/git.js` (git adapter), `config.js`, `toc.js`, `migration.js` / `migration-set.js` (file format, ordering),
 `project.js` (store), `builder.js`, `game.js` (state, deploy, revert), `vendor.js` (stock snapshots),
-`work.js`, `patching.js`, `sources/` (vendor sources), `commands/` (one module per group, each command
+`work.js`, `patching.js`, `eol.js` (line endings), `sources/` (vendor sources), `commands/` (one module per group, each command
 `{ name, usage, summary, run(ctx, args, opts) }`).
 
 ## License

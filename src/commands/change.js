@@ -4,6 +4,7 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const { build } = require("../builder");
 const { WorkArea } = require("../work");
 const { carryOnto, record } = require("../patching");
+const { adaptDiff, eolOf } = require("../eol");
 const { newHeader, logReminder } = require("./shared");
 
 const edit = {
@@ -79,9 +80,10 @@ const capture = {
 };
 
 // A diff made elsewhere (a fork's branch), normalized to a migration. --directory: the AddOns path its paths are
-// relative to (an addon folder, or a library inside one).
+// relative to (an addon folder, or a library inside one). Its content lines are first given the line endings of the
+// files they apply to (a repo with core.autocrlf=true makes LF diffs of CRLF addons); --keep-eol skips that.
 const add = {
-  name: "add", usage: "add <project> <diff-file> --title <text> --source <who> [--directory <AddOns path>] [-p N] [--origin o] [--upstream url]",
+  name: "add", usage: "add <project> <diff-file> --title <text> --source <who> [--directory <AddOns path>] [-p N] [--keep-eol] [--origin o] [--upstream url]",
   summary: "add a diff made elsewhere (e.g. a fork branch) as a migration",
   run(ctx, [name, diffFile], opts) {
     ctx.each(ctx.store.pick([name]), p => {
@@ -90,8 +92,15 @@ const add = {
       const header = newHeader(ctx, opts);
       build(p);
       const base = p.git.tree("refs/heads/build");
+      let diff = fs.readFileSync(path.resolve(diffFile));
+      if (!opts["keep-eol"]) {
+        const adapted = adaptDiff(diff, file => eolOf(p.git.blob("refs/heads/build", file)),
+          { strip: opts.p === undefined ? 1 : +opts.p, directory: opts.directory || "" });
+        diff = adapted.diff;
+        if (adapted.converted.length) ctx.report(p.key, `line endings matched to the addon's files: ${adapted.converted.join(", ")}`);
+      }
       let tree;
-      try { tree = p.git.applyOnto(base, fs.readFileSync(path.resolve(diffFile)), { cwd: p.dir, directory: opts.directory, strip: opts.p }); }
+      try { tree = p.git.applyOnto(base, diff, { cwd: p.dir, directory: opts.directory, strip: opts.p }); }
       catch (e) { throw new Error(`the diff doesn't apply on the current build: ${e.message}`); }
       const r = record(p, { base, tree, header, slug: opts.slug });
       ctx.report(p.key, `${r.migration.id}: ${r.outcome}; deploy ${p.key} to put it in the game${logReminder(ctx, p)}`);
