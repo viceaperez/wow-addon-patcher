@@ -255,6 +255,44 @@ test("adopt from a git repo: stock from one ref, its commits up to another becom
   assert.doesNotMatch(f.read("Foo/Core.lua"), /'one'/);
 });
 
+test("a folder linked to the player's own git repo: read through the link, deployed into the repo's working tree", t => {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  const repo = f.link("Foo");
+  const git = (...a) => execFileSync("git", ["-c", "core.autocrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", "-C", repo, ...a], { encoding: "utf8" });
+  git("init", "-q");
+  fs.writeFileSync(path.join(repo, ".gitignore"), "*.bak\n");
+  git("add", "."); git("commit", "-qm", "stock");
+  fs.writeFileSync(path.join(repo, "notes.bak"), "ignored by the repo\n");
+
+  ok(f.run("adopt", "Foo"), /adopted .*game: stock \(no active migrations\)/);
+  const vendor = path.join(f.store, "Foo", "vendor.git");
+  const ls = execFileSync("git", ["--git-dir", vendor, "ls-tree", "-r", "--name-only", "refs/heads/vendor"], { encoding: "utf8" }).split("\n");
+  assert.ok(ls.includes("Foo/Core.lua"), "linked folder's files are in the vendor snapshot");
+  assert.ok(!ls.some(x => x.startsWith("Foo/.git/")), "the linked repo's .git is not");
+  assert.ok(!ls.includes("Foo/notes.bak"), "files the linked repo ignores are not");
+  assert.ok(ls.includes("Foo_Data/Data.lua"), "the package's other (plain) folders still are");
+  ok(f.run("status", "Foo"), new RegExp(`linked: Foo -> ${repo.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}`));
+
+  ok(f.run("edit", "Foo"));
+  f.editLine("Foo/Core.lua", 6, "local core6 = 'through the link'", f.work("Foo/Core.lua"));
+  f.editLine("Foo/Foo.toc", 4, "Libs\\MyLib\\MyLib.lua", f.work("Foo/Foo.toc"));
+  ok(f.run("capture", "Foo", "--title", "Linked edit", "--copy", "lib/MyLib -> Foo/Libs/MyLib"));
+  ok(f.run("deploy", "Foo"), /deployed \(2 files\)/);
+  assert.match(fs.readFileSync(path.join(repo, "Core.lua"), "utf8"), /'through the link'/);
+  assert.ok(fs.existsSync(path.join(repo, "Libs", "MyLib", "MyLib.lua")), "copy landed in the linked repo");
+  assert.ok(fs.lstatSync(f.path("Foo")).isSymbolicLink(), "the link itself is left in place");
+  ok(f.run("status", "Foo"), /Foo +built \|/);
+  assert.match(git("status", "--short"), /M Core\.lua/);
+
+  f.editLine("Foo/UI.lua", 2, "local ui2 = 'in the repo'");
+  ok(f.run("status", "Foo"), /changed in game/);
+  ok(f.run("capture", "Foo", "--from-game", "--title", "Edit in the repo"), /the game already has it/);
+  ok(f.run("revert", "Foo"));
+  assert.equal(git("status", "--short").trim(), "", "revert leaves the repo as committed");
+  assert.ok(!fs.existsSync(path.join(repo, "Libs")), "copies removed from the linked repo");
+});
+
 test("adopt refuses twice, unknown folders, and leaves nothing half-made", t => {
   const f = setup(t);
   fails(f.run("adopt", "Foo"), /already adopted/);

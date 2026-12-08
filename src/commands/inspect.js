@@ -10,7 +10,9 @@ const status = {
       const bs = p.state("build-state");
       const fresh = bs && bs.head === p.git.rev("refs/heads/build");
       const problems = fresh && bs.problems.length ? ` | PROBLEMS: ${bs.problems.map(x => x.id).join(", ")} (run build ${p.key})` : "";
-      ctx.report(p.key, `${ctx.game.state(p)} | vendor ${p.meta.vendor ? p.meta.vendor.version : "?"} | ${active} active of ${all.length} migrations${problems}`);
+      const links = Object.entries(ctx.game.links(p)).map(([f, t]) => `${f} -> ${t}`);
+      ctx.report(p.key, `${ctx.game.state(p)} | vendor ${p.meta.vendor ? p.meta.vendor.version : "?"} | ${active} active of ${all.length} migrations${problems}` +
+        (links.length ? ` | linked: ${links.join(", ")}` : ""));
     }
   },
 };

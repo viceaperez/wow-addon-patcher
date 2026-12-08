@@ -4,8 +4,9 @@
 const fs = require("fs"), path = require("path");
 const { writeExclude } = require("./builder");
 
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const STATES = {
-  NOT_INSTALLED: "not installed", LINKED: "linked to a repo: patch it there",
+  NOT_INSTALLED: "not installed",
   BUILT: "built", COPIES_MISSING: "built, copies missing (deploy)", STOCK_ONLY: "stock (no active migrations)",
   STOCK: "stock (deploy)", OLDER: "older build (deploy)", NEW_VERSION: "new version (sync)",
   CHANGED: "changed in game (capture --from-game, or deploy --force)",
@@ -20,20 +21,41 @@ class GameFolder {
   }
   folders(project) { return project.folders.filter(f => fs.existsSync(path.join(this.dir, f))); }
 
+  // Installed folders that are a junction or symlink to somewhere else (e.g. a git repo of your own): { folder: target }.
+  // Deploys write through the link, so migrations land in that folder's working tree.
+  links(project) {
+    const out = {};
+    for (const f of this.folders(project)) {
+      const p = path.join(this.dir, f);
+      if (fs.lstatSync(p).isSymbolicLink()) out[f] = fs.realpathSync(p);
+    }
+    return out;
+  }
+
   // The project's folders as installed, as a git tree (copied-in files left out).
   tree(project) {
     writeExclude(project);
-    const folders = this.folders(project);
-    return project.git.withIndex(env => {
-      if (folders.length) project.git.run(["add", "-A", "--", ...folders], { env, workTree: this.dir });
-      return project.git.run(["write-tree"], { env });
+    const git = project.git, links = this.links(project);
+    const plain = this.folders(project).filter(f => !links[f]);
+    let tree = git.withIndex(env => {
+      if (plain.length) git.run(["add", "-A", "--", ...plain], { env, workTree: this.dir });
+      return git.run(["write-tree"], { env });
     });
+    // git doesn't follow a link (one to a repo becomes a single "embedded repository" entry): read it where it points.
+    for (const [folder, target] of Object.entries(links)) {
+      const skip = project.migrations.copyTargets().filter(t => t.startsWith(`${folder}/`)).map(t => `:(exclude)${t.slice(folder.length + 1)}`);
+      const sub = git.withIndex(env => {
+        git.run(["add", "-A", "--", ".", ...skip], { env, workTree: target });
+        return git.run(["write-tree"], { env });
+      });
+      tree = git.replaceTop(tree, folder, sub === EMPTY_TREE ? null : sub);
+    }
+    return tree;
   }
 
   state(project) {
     const folders = this.folders(project);
     if (!folders.length) return STATES.NOT_INSTALLED;
-    if (folders.some(f => fs.lstatSync(path.join(this.dir, f)).isSymbolicLink())) return STATES.LINKED;
     const git = project.git, t = this.tree(project);
     if (t === git.tree("refs/heads/build")) {
       if (t === git.tree("refs/heads/vendor")) return STATES.STOCK_ONLY;

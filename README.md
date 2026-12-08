@@ -75,6 +75,13 @@ wow-addon-patcher add Questie my-fix.diff --directory Questie --title "..." --so
 `--directory` is the AddOns path the diff's paths are relative to. Line endings are matched to the addon's files
 (a fork with `core.autocrlf=true` makes LF diffs of CRLF addons); `--keep-eol` applies the diff as it is.
 
+An addon folder that is a junction or symlink to somewhere else (say, your own git repo of that addon) works too.
+It's read where the link points (git on its own would record a repo behind a link as one "embedded repository"
+entry), `status` shows `linked: <folder> -> <target>`, and `deploy` / `revert` write through the link, so migrations
+show up as uncommitted changes in that repo's working tree. Files the linked repo ignores aren't part of the
+snapshot. Keep that working tree on one branch: switching branches there reads as "changed in game". An addon manager update may
+write through the link or replace it with a plain folder; either way `sync` treats it as a new stock version.
+
 Already keep an addon's patches in git? `adopt <Folder> --repo <repo> --stock <ref> --patched <ref> --source me`
 takes the stock files from one ref and turns each commit up to the other into a migration.
 

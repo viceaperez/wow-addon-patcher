@@ -49,6 +49,15 @@ class Fixture {
     ]));
   }
 
+  // Moves AddOns/<folder> to <root>/<name> and puts a junction (a directory symlink off Windows) in its place,
+  // like an addon whose game folder points at the player's own repo. Returns the target folder.
+  link(folder, name = `${folder}-repo`) {
+    const target = path.join(this.root, name);
+    fs.renameSync(this.path(folder), target);
+    fs.symlinkSync(target, this.path(folder), "junction");
+    return target;
+  }
+
   path(rel) { return path.join(this.addons, rel); }
   read(rel) { return fs.readFileSync(this.path(rel), "utf8"); }
   write(rel, lines) { fs.mkdirSync(path.dirname(this.path(rel)), { recursive: true }); fs.writeFileSync(this.path(rel), crlf(lines)); }
