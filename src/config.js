@@ -34,8 +34,13 @@ function loadConfig({ file, cwd = process.cwd(), env = process.env } = {}) {
     sessionEnv: raw.sessionEnv || ["WAP_SESSION"],
     // Optional per-project notes file to remind about, "{key}" replaced: e.g. "docs/addons/{key}.md".
     docTemplate: raw.docTemplate || null,
+    // Addon folders to link into the game: { "<AddOns folder>": "<folder elsewhere>" } (see links.js).
+    links: Object.fromEntries(Object.entries(raw.links || {}).map(([f, t]) => [f, abs(t)])),
     defaultSource: env.WAP_SOURCE || null,
   };
+  if (raw.links !== undefined && (typeof raw.links !== "object" || raw.links === null || Array.isArray(raw.links) ||
+      Object.values(raw.links).some(t => typeof t !== "string" || !t)))
+    throw new Error(`"links" in ${FILE} must be an object: { "<AddOns folder>": "<folder elsewhere>" }`);
   if (cfg.vendorSource.manifest) cfg.vendorSource.manifest = abs(cfg.vendorSource.manifest);
   cfg.session = cfg.sessionEnv.map(v => env[v]).find(Boolean) || null;
   return cfg;

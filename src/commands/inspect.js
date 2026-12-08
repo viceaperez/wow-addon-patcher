@@ -14,6 +14,9 @@ const status = {
       ctx.report(p.key, `${ctx.game.state(p)} | vendor ${p.meta.vendor ? p.meta.vendor.version : "?"} | ${active} active of ${all.length} migrations${problems}` +
         (links.length ? ` | linked: ${links.join(", ")}` : ""));
     }
+    // The config's linked folders, when no project was named.
+    if (!args.length && Object.keys(ctx.config.links).length)
+      for (const f of ctx.links.folders()) ctx.report(f, `link: ${ctx.links.state(f)} -> ${ctx.links.target(f)}`);
   },
 };
 

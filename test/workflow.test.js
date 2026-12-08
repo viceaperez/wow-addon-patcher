@@ -293,6 +293,56 @@ test("a folder linked to the player's own git repo: read through the link, deplo
   assert.ok(!fs.existsSync(path.join(repo, "Libs")), "copies removed from the linked repo");
 });
 
+test("link: the config's links are made, re-pointed only with --force, and removed without touching their targets", t => {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  const mine = path.join(f.root, "dev", "Mine"), data = path.join(f.root, "data", "Mine_Data"), other = path.join(f.root, "Other");
+  for (const d of [mine, data, other]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, "x.lua"), "-- x\n"); }
+  const cfg = JSON.parse(fs.readFileSync(f.config, "utf8"));
+  fs.writeFileSync(f.config, JSON.stringify({ ...cfg, links: { Mine: "dev/Mine", Mine_Data: "data/Mine_Data", Gone: "nowhere", Foo: "Other" } }));
+
+  ok(f.run("status"), /Mine +link: not linked \(link\)/);
+  const r = fails(f.run("link"), /Foo +ERROR: .*real folder, not a link/);
+  assert.match(r.out, /Mine +linked -> /);
+  assert.match(r.out, /Mine_Data +linked -> /);
+  assert.match(r.out, /Gone +ERROR: target is not a folder/);
+  assert.ok(fs.existsSync(f.path("Foo/Core.lua")), "a real folder in the way is left alone");
+  assert.equal(fs.readFileSync(f.path("Mine/x.lua"), "utf8"), "-- x\n");
+  assert.ok(fs.lstatSync(f.path("Mine")).isSymbolicLink());
+  ok(f.run("link", "Mine"), /Mine +already linked/);
+  ok(f.run("status"), /Mine +link: linked -> /);
+
+  // A link pointing somewhere else is only re-pointed with --force.
+  fs.unlinkSync(f.path("Mine"));
+  fs.symlinkSync(other, f.path("Mine"), "junction");
+  ok(f.run("status"), /Mine +link: linked elsewhere/);
+  fails(f.run("link", "Mine"), /links to .*--force/);
+  ok(f.run("link", "Mine", "--force"), /Mine +relinked -> /);
+  assert.ok(fs.existsSync(path.join(other, "x.lua")), "the old target is kept");
+  fails(f.run("link", "Nope"), /no link "Nope"/);
+
+  ok(f.run("unlink", "Mine", "Mine_Data"), /Mine_Data +unlinked/);
+  assert.ok(!fs.existsSync(f.path("Mine")) && !fs.existsSync(f.path("Mine_Data")));
+  assert.ok(fs.existsSync(path.join(mine, "x.lua")) && fs.existsSync(path.join(data, "x.lua")), "targets are kept");
+  fails(f.run("unlink", "Foo"), /real folder, not a link/);
+  assert.ok(fs.existsSync(f.path("Foo/Core.lua")));
+  fails(f.run("unlink"), /which folders/);
+  fails(f.run("unlink", ".."), /not an addon folder name/);
+});
+
+test("link: config errors", t => {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  fails(f.run("link"), /no links configured/);
+  const cfg = JSON.parse(fs.readFileSync(f.config, "utf8"));
+  fs.writeFileSync(f.config, JSON.stringify({ ...cfg, links: ["dev/Mine"] }));
+  fails(f.run("link"), /"links" .* must be an object/);
+  fs.writeFileSync(f.config, JSON.stringify({ ...cfg, links: { Mine: "" } }));
+  fails(f.run("link"), /"links" .* must be an object/);
+  fs.writeFileSync(f.config, JSON.stringify({ ...cfg, links: { "a/b": "dev/Mine" } }));
+  fails(f.run("link"), /not an addon folder name/);
+});
+
 test("adopt refuses twice, unknown folders, and leaves nothing half-made", t => {
   const f = setup(t);
   fails(f.run("adopt", "Foo"), /already adopted/);

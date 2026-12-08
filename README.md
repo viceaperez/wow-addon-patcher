@@ -42,6 +42,7 @@ Create `wow-addon-patcher.json` in the folder you'll run it from (or any parent 
 | `vendorSource` | `{ "type": "curseforge", "manifest": "<path to AddonGameInstance.json>" }` (the default finds the CurseForge app's file on Windows), or `{ "type": "none" }` |
 | `sessionEnv` | environment variables that identify who/what runs a command, recorded in each migration (default `["WAP_SESSION"]`) |
 | `docTemplate` | optional notes file per project to remind you about, e.g. `"docs/{key}.md"` |
+| `links` | optional addon folders to link into the game: `{ "MyAddon": "C:/src/MyAddon" }` (see [Linked folders](#linked-folders)) |
 
 Environment overrides: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_SOURCE` (default `--source`).
 
@@ -82,6 +83,17 @@ show up as uncommitted changes in that repo's working tree. Files the linked rep
 snapshot. Keep that working tree on one branch: switching branches there reads as "changed in game". An addon manager update may
 write through the link or replace it with a plain folder; either way `sync` treats it as a new stock version.
 
+### Linked folders
+Your own addons (or anything you develop outside the game) can live in their repos and be put into the game as links:
+list them under `links` in the config, then
+```
+wow-addon-patcher link                           # makes every missing link (a junction on Windows: no admin rights)
+wow-addon-patcher unlink MyAddon                 # removes the link; the folder it points to is kept
+```
+`link` never touches a real folder that is in the way (move it yourself), and re-points a link that goes somewhere
+else only with `--force`. `unlink` only ever removes links. `status` (no project named) shows each configured link:
+linked, not linked, linked elsewhere, a folder in the way, or target missing.
+
 Already keep an addon's patches in git? `adopt <Folder> --repo <repo> --stock <ref> --patched <ref> --source me`
 takes the stock files from one ref and turns each commit up to the other into a migration.
 
@@ -101,6 +113,7 @@ takes the stock files from one ref and turns each commit up to the other into a 
 | `revert [project...]` | put the stock files back |
 | `sync [project...] [--partial]` | after an update: new stock snapshot, re-apply, deploy |
 | `addons` | installed addons the vendor source knows, and which are managed |
+| `link [folder...] [--force]` / `unlink <folder>...` | make the config's linked folders in AddOns / remove links |
 
 Projects can be named by key, by any of their folders, or by their CurseForge project id. Commands that write take a
 per-project lock.
@@ -132,7 +145,7 @@ what the game holds), `work/` (scratch checkout).
 `npm test` runs the suite against a generated fake install (no game or addon manager needed).
 Layout: `src/git.js` (git adapter), `config.js`, `toc.js`, `migration.js` / `migration-set.js` (file format, ordering),
 `project.js` (store), `builder.js`, `game.js` (state, deploy, revert), `vendor.js` (stock snapshots),
-`work.js`, `patching.js`, `eol.js` (line endings), `sources/` (vendor sources), `commands/` (one module per group, each command
+`work.js`, `patching.js`, `eol.js` (line endings), `links.js` (linked folders), `sources/` (vendor sources), `commands/` (one module per group, each command
 `{ name, usage, summary, run(ctx, args, opts) }`).
 
 ## License

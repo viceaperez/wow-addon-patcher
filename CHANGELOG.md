@@ -8,3 +8,6 @@
   `core.autocrlf=true` applies to an addon that ships CRLF files (and the other way round). `--keep-eol` turns it off.
 - Addon folders that are a junction or symlink (e.g. to your own repo of the addon) can be managed: they're read
   where the link points, and deploys write through it. `status` shows the link.
+- `link` / `unlink`: put folders that live elsewhere (your own addons' repos) into AddOns as links (junctions on
+  Windows), listed under `links` in the config. Real folders are never removed or replaced, and neither are link
+  targets; `status` shows each configured link's state.
