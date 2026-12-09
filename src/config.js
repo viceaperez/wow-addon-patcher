@@ -36,8 +36,26 @@ function loadConfig({ file, cwd = process.cwd(), env = process.env } = {}) {
     docTemplate: raw.docTemplate || null,
     // Addon folders to link into the game: { "<AddOns folder>": "<folder elsewhere>" } (see links.js).
     links: Object.fromEntries(Object.entries(raw.links || {}).map(([f, t]) => [f, abs(t)])),
+    // Git repos to take files from at a chosen ref: { "<name>": { "path": "<repo folder>", "ref": "<commit/branch/tag>" } }.
+    repos: Object.fromEntries(Object.entries(raw.repos || {}).map(([n, r]) => [n, { ...r, path: abs(r && r.path) }])),
+    // Copies of a repo's files in AddOns: { "<AddOns path>": "<repo>:<path in repo>" | { repo, path, ref } } (see embeds.js).
+    embeds: {},
     defaultSource: env.WAP_SOURCE || null,
   };
+  const isMap = v => typeof v === "object" && v !== null && !Array.isArray(v);
+  if (raw.repos !== undefined && (!isMap(raw.repos) || Object.values(raw.repos).some(r => !isMap(r) || typeof r.path !== "string" || !r.path || typeof r.ref !== "string" || !r.ref)))
+    throw new Error(`"repos" in ${FILE} must be an object: { "<name>": { "path": "<repo folder>", "ref": "<commit, branch or tag>" } }`);
+  if (raw.embeds !== undefined && !isMap(raw.embeds))
+    throw new Error(`"embeds" in ${FILE} must be an object: { "<AddOns path>": "<repo>:<path in repo>" }`);
+  for (const [dest, e] of Object.entries(raw.embeds || {})) {
+    const spec = typeof e === "string" ? { repo: e.split(":")[0], path: e.slice(e.indexOf(":") + 1) } : isMap(e) ? { ...e } : null;
+    if (!spec || (typeof e === "string" && !e.includes(":")) || !spec.repo || !spec.path)
+      throw new Error(`embed "${dest}" in ${FILE}: expected "<repo>:<path in repo>" or { "repo", "path", "ref" }`);
+    if (!cfg.repos[spec.repo]) throw new Error(`embed "${dest}" in ${FILE}: no repo "${spec.repo}" in "repos"`);
+    spec.path = spec.path.replace(/^\/+|\/+$/g, "");
+    spec.ref = spec.ref || cfg.repos[spec.repo].ref;
+    cfg.embeds[dest] = spec;
+  }
   if (raw.links !== undefined && (typeof raw.links !== "object" || raw.links === null || Array.isArray(raw.links) ||
       Object.values(raw.links).some(t => typeof t !== "string" || !t)))
     throw new Error(`"links" in ${FILE} must be an object: { "<AddOns folder>": "<folder elsewhere>" }`);

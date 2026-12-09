@@ -6,6 +6,7 @@ const commands = [
   ...require("./change"),
   ...require("./adopt"),
   ...require("./links"),
+  ...require("./embeds"),
 ];
 
 module.exports = Object.fromEntries(commands.map(c => [c.name, c]));

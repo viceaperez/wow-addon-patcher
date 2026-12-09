@@ -7,6 +7,9 @@ const { createVendorSource } = require("./sources");
 const { Vendor } = require("./vendor");
 const { GameFolder } = require("./game");
 const { LinkSet } = require("./links");
+const { SourceRepos } = require("./repos");
+const { EmbedSet } = require("./embeds");
+const path = require("path");
 
 class Context {
   constructor({ config = loadConfig(), out = console.log } = {}) {
@@ -25,6 +28,12 @@ class Context {
 
   get links() {
     return this._links || (this._links = new LinkSet({ addonsDir: requireAddons(this.config), links: this.config.links }));
+  }
+
+  get repos() { return this._repos || (this._repos = new SourceRepos(this.config.repos)); }
+  get embeds() {
+    return this._embeds || (this._embeds = new EmbedSet({ addonsDir: requireAddons(this.config), embeds: this.config.embeds,
+      repos: this.repos, recordFile: path.join(this.config.store, "embeds.json") }));
   }
 
   // Who is making a change: --source, else WAP_SOURCE.

@@ -343,6 +343,90 @@ test("link: config errors", t => {
   fails(f.run("link"), /not an addon folder name/);
 });
 
+test("embed: a library from a repo at a chosen ref, never its working tree", t => {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  // The library's repo: v1 on main, v2 on a branch, an uncommitted edit on top.
+  const lib = path.join(f.root, "dev", "Lib");
+  fs.mkdirSync(path.join(lib, "Lib-1.0"), { recursive: true });
+  const git = (...a) => execFileSync("git", ["-C", lib, ...a], { encoding: "utf8",
+    env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+  git("init", "-q", "-b", "main"); git("config", "core.autocrlf", "false");
+  fs.writeFileSync(path.join(lib, "Lib-1.0", "Lib.lua"), "-- v1\n");
+  fs.writeFileSync(path.join(lib, "README.md"), "readme\n");
+  git("add", "-A"); git("commit", "-q", "-m", "v1");
+  const v1 = git("rev-parse", "HEAD").trim();
+  git("switch", "-q", "-c", "next");
+  fs.mkdirSync(path.join(lib, "Lib-1.0", "sub"));
+  fs.writeFileSync(path.join(lib, "Lib-1.0", "sub", "More.lua"), "-- v2 more\n");
+  git("add", "-A"); git("commit", "-q", "-m", "v2");
+  fs.writeFileSync(path.join(lib, "Lib-1.0", "Lib.lua"), "-- uncommitted\n");
+
+  // The addon that loads it: Foo/Libs/Lib-1.0, today a link into the repo's working tree.
+  fs.mkdirSync(f.path("Foo/Libs"));
+  fs.symlinkSync(path.join(lib, "Lib-1.0"), f.path("Foo/Libs/Lib-1.0"), "junction");
+  const cfg = JSON.parse(fs.readFileSync(f.config, "utf8"));
+  fs.writeFileSync(f.config, JSON.stringify({ ...cfg, repos: { Lib: { path: "dev/Lib", ref: "main" } },
+    embeds: { "Foo/Libs/Lib-1.0": "Lib:Lib-1.0", "Foo_Data/Libs/Lib-1.0": { repo: "Lib", path: "Lib-1.0/", ref: v1 } } }));
+
+  ok(f.run("status"), /Foo\/Libs\/Lib-1\.0 +embed: a link is in its place/);
+  let r = ok(f.run("embed", "Foo"), /Foo\/Libs\/Lib-1\.0 +embedded Lib:Lib-1\.0 main @ \w{7} \(1 files\); replaced a link/);
+  assert.doesNotMatch(r.out, /Foo_Data/, "a folder name picks only the embeds inside it");
+  assert.ok(!fs.lstatSync(f.path("Foo/Libs/Lib-1.0")).isSymbolicLink(), "a real copy now");
+  assert.equal(f.read("Foo/Libs/Lib-1.0/Lib.lua"), "-- v1\n", "committed main, not the working tree");
+  assert.equal(fs.readFileSync(path.join(lib, "Lib-1.0", "Lib.lua"), "utf8"), "-- uncommitted\n", "the repo is untouched");
+  ok(f.run("status"), /Foo\/Libs\/Lib-1\.0 +embed: embedded Lib:Lib-1\.0 main @ /);
+  ok(f.run("embed", "Foo/Libs/Lib-1.0"), /already main @ /);
+
+  // Testing a branch: --ref for one run; status says it differs from the config.
+  ok(f.run("embed", "Foo", "--ref", "next"), /next @ \w{7} \(2 files\)/);
+  assert.equal(f.read("Foo/Libs/Lib-1.0/sub/More.lua"), "-- v2 more\n");
+  ok(f.run("status"), /embed: other ref \(embed\): holds Lib:Lib-1\.0 next @ \w{7}, config says Lib:Lib-1\.0 @ main/);
+  ok(f.run("embed", "Foo"), /main @ /);
+  assert.ok(!fs.existsSync(f.path("Foo/Libs/Lib-1.0/sub")), "files the ref doesn't have are gone");
+
+  // The configured branch moves: status says so, embed follows it.
+  git("switch", "-q", "--discard-changes", "main"); git("merge", "-q", "--ff-only", "next");
+  ok(f.run("status"), /Foo\/Libs\/Lib-1\.0 +embed: ref moved \(embed\): holds main @ \w{7}, main is now \w{7}/);
+  ok(f.run("embed", "Foo"), /\(2 files\)/);
+  // A commit that doesn't touch the embedded folder doesn't count as moved.
+  fs.writeFileSync(path.join(lib, "README.md"), "readme 2\n");
+  git("commit", "-qam", "docs");
+  ok(f.run("status"), /Foo\/Libs\/Lib-1\.0 +embed: embedded /);
+
+  // A hand edit is never overwritten silently; --force moves it aside.
+  fs.writeFileSync(f.path("Foo/Libs/Lib-1.0/Lib.lua"), "-- hand edit\n");
+  ok(f.run("status"), /embed: changed since embedded/);
+  fails(f.run("embed", "Foo"), /changed since embedded: embed --force/);
+  r = ok(f.run("embed", "Foo", "--force"), /old folder moved to .*Lib-1\.0\.wap-old-/);
+  const aside = fs.readdirSync(f.path("Foo/Libs")).find(n => n.includes(".wap-old-"));
+  assert.equal(fs.readFileSync(f.path(`Foo/Libs/${aside}/Lib.lua`), "utf8"), "-- hand edit\n", "the hand edit is kept aside");
+
+  // A pinned commit; a missing parent folder; bad refs.
+  ok(f.run("embed", "Foo_Data"), /Foo_Data\/Libs\/Lib-1\.0 +embedded Lib:Lib-1\.0 [0-9a-f]{40} @ /);
+  assert.equal(f.read("Foo_Data/Libs/Lib-1.0/Lib.lua"), "-- v1\n");
+  fails(f.run("embed", "Foo", "--ref", "nope"), /"nope" is not a commit, branch or tag/);
+  fails(f.run("embed", "Bar"), /no embed "Bar"/);
+  fs.rmSync(f.path("Foo_Data"), { recursive: true });
+  ok(f.run("status"), /Foo_Data\/Libs\/Lib-1\.0 +embed: its addon folder is missing/);
+});
+
+test("embed: config errors", t => {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  fails(f.run("embed"), /no embeds configured/);
+  const cfg = JSON.parse(fs.readFileSync(f.config, "utf8"));
+  const write = extra => fs.writeFileSync(f.config, JSON.stringify({ ...cfg, ...extra }));
+  write({ repos: { Lib: { path: "dev/Lib" } } });
+  fails(f.run("status"), /"repos" .* must be an object/);
+  write({ repos: { Lib: { path: "dev/Lib", ref: "main" } }, embeds: { "Foo/Libs/L": "Other:L" } });
+  fails(f.run("status"), /no repo "Other"/);
+  write({ repos: { Lib: { path: "dev/Lib", ref: "main" } }, embeds: { "Foo/Libs/L": "L" } });
+  fails(f.run("status"), /expected "<repo>:<path in repo>"/);
+  write({ repos: { Lib: { path: "dev/Lib", ref: "main" } }, embeds: { "../x": "Lib:L" } });
+  fails(f.run("status"), /not an addon folder name/);
+});
+
 test("adopt refuses twice, unknown folders, and leaves nothing half-made", t => {
   const f = setup(t);
   fails(f.run("adopt", "Foo"), /already adopted/);
