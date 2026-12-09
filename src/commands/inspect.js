@@ -17,6 +17,12 @@ const status = {
     // The config's linked folders, when no project was named.
     if (!args.length && Object.keys(ctx.config.links).length)
       for (const f of ctx.links.folders()) ctx.report(f, `link: ${ctx.links.state(f)} -> ${ctx.links.target(f)}`);
+    // The config's embedded copies, likewise.
+    if (!args.length && Object.keys(ctx.config.embeds).length)
+      for (const d of ctx.embeds.dests()) {
+        try { ctx.report(d, `embed: ${ctx.embeds.state(d).detail}`); }
+        catch (e) { ctx.report(d, `embed: ERROR: ${e.message.split("\n")[0]}`); }
+      }
   },
 };
 

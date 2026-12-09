@@ -43,6 +43,8 @@ Create `wow-addon-patcher.json` in the folder you'll run it from (or any parent 
 | `sessionEnv` | environment variables that identify who/what runs a command, recorded in each migration (default `["WAP_SESSION"]`) |
 | `docTemplate` | optional notes file per project to remind you about, e.g. `"docs/{key}.md"` |
 | `links` | optional addon folders to link into the game: `{ "MyAddon": "C:/src/MyAddon" }` (see [Linked folders](#linked-folders)) |
+| `repos` | optional git repos to copy files from at a chosen ref: `{ "MyLib": { "path": "C:/src/MyLib", "ref": "main" } }` (see [Embedded copies](#embedded-copies)) |
+| `embeds` | optional copies of a repo's files in AddOns: `{ "MyAddon/Libs/MyLib-1.0": "MyLib:MyLib-1.0" }`, or `{ "repo", "path", "ref" }` to pin one copy to another ref |
 
 Environment overrides: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_SOURCE` (default `--source`).
 
@@ -94,13 +96,29 @@ wow-addon-patcher unlink MyAddon                 # removes the link; the folder 
 else only with `--force`. `unlink` only ever removes links. `status` (no project named) shows each configured link:
 linked, not linked, linked elsewhere, a folder in the way, or target missing.
 
+### Embedded copies
+A library you develop in its own repo, loaded by an addon from its `Libs/` folder: point the game at a chosen commit,
+branch or tag of it instead of whatever its working tree holds. List the repo under `repos` and each copy under
+`embeds` (key: the AddOns path; value: `<repo>:<path in the repo>`), then
+```
+wow-addon-patcher embed                          # writes every embed from its configured ref
+wow-addon-patcher embed MyAddon --ref my-branch  # every embed inside MyAddon/, from another ref for this run
+```
+Files come from the commit itself (`git cat-file --filters`, so line endings are what a checkout of that repo would
+write), never from the working tree. The new copy is written next to the old one and swapped in. A branch ref follows
+the branch: `status` says when it moved (only commits that change the embedded folder count), when a copy holds another
+ref than the config, and when a copy was edited by hand. What was written is recorded in `<store>/embeds.json`. A
+link in the way is replaced (the link only); a folder `embed` didn't make, or one edited since, is moved aside as
+`<name>.wap-old-<time>`, and only with `--force`. If the copy lands inside your own addon's repo (through a link),
+have that repo ignore it.
+
 Already keep an addon's patches in git? `adopt <Folder> --repo <repo> --stock <ref> --patched <ref> --source me`
 takes the stock files from one ref and turns each commit up to the other into a migration.
 
 ## Commands
 | | |
 |---|---|
-| `status [project...]` | state in the game: built / stock / older build / new version / changed in game, plus failing migrations |
+| `status [project...]` | state in the game: built / stock / older build / new version / changed in game, plus failing migrations (no project named: also each link and embed) |
 | `list [project...]` / `show <project> <migration>` | migrations with status, source, upstream / one in full |
 | `adopt <Folder> [--key] [--doc] [--repo --stock [--patched --source]]` | start managing an installed addon |
 | `edit <project>` | scratch checkout of the current build in `work/` |
@@ -114,6 +132,7 @@ takes the stock files from one ref and turns each commit up to the other into a 
 | `sync [project...] [--partial]` | after an update: new stock snapshot, re-apply, deploy |
 | `addons` | installed addons the vendor source knows, and which are managed |
 | `link [folder...] [--force]` / `unlink <folder>...` | make the config's linked folders in AddOns / remove links |
+| `embed [path...] [--ref <ref>] [--force]` | write the config's embedded copies (a repo's files at a ref); a folder name picks the embeds inside it |
 
 Projects can be named by key, by any of their folders, or by their CurseForge project id. Commands that write take a
 per-project lock.
@@ -145,7 +164,7 @@ what the game holds), `work/` (scratch checkout).
 `npm test` runs the suite against a generated fake install (no game or addon manager needed).
 Layout: `src/git.js` (git adapter), `config.js`, `toc.js`, `migration.js` / `migration-set.js` (file format, ordering),
 `project.js` (store), `builder.js`, `game.js` (state, deploy, revert), `vendor.js` (stock snapshots),
-`work.js`, `patching.js`, `eol.js` (line endings), `links.js` (linked folders), `sources/` (vendor sources), `commands/` (one module per group, each command
+`work.js`, `patching.js`, `eol.js` (line endings), `links.js` (linked folders), `repos.js` / `embeds.js` (embedded copies), `sources/` (vendor sources), `commands/` (one module per group, each command
 `{ name, usage, summary, run(ctx, args, opts) }`).
 
 ## License

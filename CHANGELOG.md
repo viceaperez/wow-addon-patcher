@@ -11,3 +11,6 @@
 - `link` / `unlink`: put folders that live elsewhere (your own addons' repos) into AddOns as links (junctions on
   Windows), listed under `links` in the config. Real folders are never removed or replaced, and neither are link
   targets; `status` shows each configured link's state.
+- `embed`: copies of a repo's files at a chosen commit, branch or tag (`repos` + `embeds` in the config), e.g. a
+  library your addon loads from `Libs/`, so the game never runs the library's working tree. `--ref` for one run;
+  `status` shows each copy's ref and whether it moved, holds another ref or was edited by hand.
