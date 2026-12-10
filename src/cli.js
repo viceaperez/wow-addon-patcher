@@ -2,10 +2,11 @@
 const { Context } = require("./context");
 const { loadConfig } = require("./config");
 const commands = require("./commands");
+const { commandHelp, WIKI } = require("./help");
 
 const REPEATABLE = new Set(["copy", "note"]);
 // Flags that are on or off: they never take the next word as a value ("diff Foo --stat Foo/Core.lua", "sync --accept Foo").
-const SWITCHES = new Set(["force", "partial", "from-game", "keep-eol", "json", "stat", "update", "game", "accept"]);
+const SWITCHES = new Set(["help", "force", "partial", "from-game", "keep-eol", "json", "stat", "update", "game", "accept"]);
 
 function parseArgs(argv) {
   const args = [], opts = {};
@@ -21,18 +22,24 @@ function parseArgs(argv) {
   return { args, opts };
 }
 
-function help(out) {
+function help(out, name) {
+  if (name && commands[name]) { for (const l of commandHelp(commands[name])) out(l); return; }
   out("wow-addon-patcher: patches to installed WoW addons, kept as ordered migrations on top of the stock files.\n");
   out("usage: wow-addon-patcher <command> [args] [--config <file>] [--json]\n");
   for (const c of Object.values(commands)) out(`  ${c.usage}\n      ${c.summary}`);
+  out(`\nhelp <command> for details. Documentation: ${WIKI}`);
 }
 
 // Returns the exit code.
 function main(argv, { out = console.log, env = process.env, cwd = process.cwd() } = {}) {
   const [name, ...rest] = argv;
   const { args, opts } = parseArgs(rest);
+  // help, help <command>, <command> --help
+  if (commands[name] && opts.help) { help(out, name); return 0; }
   if (!name || name === "help" || name === "--help" || !commands[name]) {
-    help(out);
+    const topic = ["help", "--help"].includes(name) ? args[0] : null;
+    if (topic && !commands[topic]) { out(`no command "${topic}"`); help(out); return 1; }
+    help(out, topic);
     return name && !["help", "--help"].includes(name) ? 1 : 0;
   }
   let ctx;

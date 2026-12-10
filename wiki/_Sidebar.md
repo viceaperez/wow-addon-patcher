@@ -1,5 +1,8 @@
 **[Home](Home)**
 
+- [Getting started](Getting-Started)
+- [FAQ](FAQ)
+
 **By hand**
 - [Concepts](Concepts)
 - [Setup](Setup)

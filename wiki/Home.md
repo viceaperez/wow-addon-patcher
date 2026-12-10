@@ -2,6 +2,9 @@
 stock files, and puts them back after every addon update. The [README](https://github.com/viceaperez/wow-addon-patcher#readme)
 covers why it exists and the minimal setup. This wiki is the full documentation.
 
+**New here?** Start with [Getting started](Getting-Started): a first run from setup to surviving an addon update.
+Questions: [FAQ](FAQ).
+
 ## Using it by hand
 1. [Concepts](Concepts): vendor, migrations, build, deploy, and the game folder as a target
 2. [Setup](Setup): installing, `init`, checking a setup with `doctor`, `wow-addon-patcher.json` (every key),
