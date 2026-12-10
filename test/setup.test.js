@@ -97,7 +97,7 @@ test("doctor: reports what works and what doesn't, exit 1 only on errors", t => 
   const cfg = JSON.parse(fs.readFileSync(f.config, "utf8"));
   fs.writeFileSync(f.config, JSON.stringify({ ...cfg, tocSuffixes: ["_Nope"] }));
   r = ok(f.run("doctor"), /doctor +0 errors, \d+ warnings: works, see the warnings/);
-  for (const re of [/Foo +WARN: work\/ has edits not captured yet/, /Foo +WARN: stale lock/, /Foo +WARN: changed in game/,
+  for (const re of [/Foo +WARN: work-session-A\/ has edits not captured yet \(session session-A\)/, /Foo +WARN: stale lock/, /Foo +WARN: changed in game/,
     /tocSuffixes +WARN: no installed addon ships _Nope tocs/]) assert.match(r.out, re);
 
   // Errors: a missing AddOns folder, a repo that doesn't exist.

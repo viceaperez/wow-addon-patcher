@@ -12,8 +12,9 @@ const edit = {
   run(ctx, [name]) {
     ctx.each(ctx.store.pick([name]), p => {
       build(p);
-      new WorkArea(p).prepare(p.git.rev("refs/heads/build"), { session: ctx.config.session });
-      ctx.report(p.key, `edit in ${p.workDir} (paths are AddOns-relative), then: capture ${p.key} --title ... --source ...`);
+      const work = new WorkArea(p, ctx.config.session);
+      work.prepare(p.git.rev("refs/heads/build"), { session: ctx.config.session });
+      ctx.report(p.key, `edit in ${work.dir} (paths are AddOns-relative), then: capture ${p.key} --title ... --source ...`);
     });
   },
 };
@@ -26,13 +27,13 @@ const fix = {
     ctx.each(ctx.store.pick([name]), p => {
       const m = p.migrations.find(id);
       const { head } = build(p, { until: m.id });
-      const work = new WorkArea(p);
+      const work = new WorkArea(p, ctx.config.session);
       work.prepare(head, { replacing: m.id, session: ctx.config.session });
       const tmp = path.join(os.tmpdir(), `wap-fix-${process.pid}.patch`);
       fs.writeFileSync(tmp, m.body);
       let conflicts;
       try { conflicts = work.applyWithMarkers(tmp); } finally { fs.rmSync(tmp, { force: true }); }
-      ctx.report(p.key, `${m.id} ${conflicts.length ? `CONFLICTS in ${conflicts.join(", ")}` : "applied cleanly"} in ${p.workDir}; ` +
+      ctx.report(p.key, `${m.id} ${conflicts.length ? `CONFLICTS in ${conflicts.join(", ")}` : "applied cleanly"} in ${work.dir}; ` +
         `resolve, then: capture ${p.key} --source ...`);
     });
   },
@@ -44,7 +45,7 @@ const capture = {
   run(ctx, [name], opts) {
     ctx.each(ctx.store.pick([name]), p => {
       const fromGame = !!opts["from-game"];
-      const work = new WorkArea(p);
+      const work = new WorkArea(p, ctx.config.session);
       const info = (!fromGame && work.info()) || { base: null, replacing: null };
       if (!info.replacing && !opts.title) throw new Error("--title is required (one line: what and why)");
       ctx.author(opts);
@@ -126,4 +127,15 @@ const set = {
   },
 };
 
-module.exports = [edit, capture, fix, add, set];
+const discard = {
+  name: "discard", usage: "discard <project> [--force]",
+  summary: "remove your scratch checkout (work/ of this session); --force also throws away edits not captured yet",
+  run(ctx, [name], opts) {
+    ctx.each(ctx.store.pick([name]), p => {
+      const work = new WorkArea(p, ctx.config.session);
+      ctx.report(p.key, work.remove({ force: !!opts.force }) ? `removed ${work.dir}` : `no scratch checkout (${work.name})`);
+    });
+  },
+};
+
+module.exports = [edit, capture, fix, add, set, discard];

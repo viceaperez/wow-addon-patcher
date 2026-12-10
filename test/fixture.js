@@ -67,7 +67,8 @@ class Fixture {
     lines[n - 1] = text;
     fs.writeFileSync(base, lines.join("\r\n"));
   }
-  work(rel) { return path.join(this.store, "Foo", "work", rel); }
+  // A file in the scratch checkout of this fixture's session (WAP_SESSION), as edit / fix make it.
+  work(rel, session = this.env.WAP_SESSION) { return path.join(this.store, "Foo", session ? `work-${session}` : "work", rel); }
 
   // Runs the CLI in-process; returns { code, out }.
   run(...argv) {

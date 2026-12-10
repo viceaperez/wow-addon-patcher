@@ -2,7 +2,6 @@
 // Health checks for `doctor`. Each check returns findings: { name, level: "ok" | "warn" | "error", msg }.
 // Read-only: nothing here changes the store, the game folder or a repo.
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
-const { WorkArea } = require("./work");
 const { Migration } = require("./migration");
 const { STATES } = require("./game");
 const { LINK_STATES } = require("./links");
@@ -85,8 +84,14 @@ function checkProject(ctx, p) {
     out.push(alive && Date.now() - l.time < LOCK_TTL ? warn(p.key, `in use by another run (pid ${l.pid}${l.owner ? `, ${l.owner}` : ""})`)
       : warn(p.key, "stale lock (its run is gone): the next command takes it over"));
   }
-  try { if (new WorkArea(p).dirty()) out.push(warn(p.key, `work/ has edits not captured yet (${p.workDir}): capture or discard them`)); }
-  catch (e) { out.push(warn(p.key, `work/ can't be read: ${e.message.split("\n")[0]}`)); }
+  for (const w of p.workAreas()) {
+    const info = p.state(w.name) || {};
+    const who = info.session ? ` (session ${info.session})` : "";
+    try {
+      const dirty = execFileSync("git", ["-C", w.dir, "status", "--porcelain"], { encoding: "utf8" }).trim();
+      if (dirty) out.push(warn(p.key, `${w.name}/ has edits not captured yet${who}: capture them, or discard ${p.key} --force from that session`));
+    } catch (e) { out.push(warn(p.key, `${w.name}/ can't be read: ${e.message.split("\n")[0]}`)); }
+  }
   const bs = p.state("build-state");
   if (bs && bs.head === p.git.rev("refs/heads/build") && bs.problems.length)
     out.push(warn(p.key, `last build: ${bs.problems.map(x => `${x.id} ${x.outcome}`).join(", ")}`));

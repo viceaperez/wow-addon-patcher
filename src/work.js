@@ -1,17 +1,24 @@
 "use strict";
-// work/: a detached checkout (a worktree of vendor.git) to write or repair a migration in.
-// work.json says what it is for: { base: <commit it started from>, replacing: <migration id> | null, session }.
-const fs = require("fs");
+// work/: a detached checkout (a worktree of vendor.git) to write or repair a migration in. Each session gets its own
+// (work-<session>/, from the config's sessionEnv), so runs editing the same addon don't share one; without a session
+// id it is work/. <name>.json says what it is for: { base: <commit it started from>, replacing: <migration id> | null, session }.
+const fs = require("fs"), path = require("path");
 const { Git } = require("./git");
 
 class WorkArea {
-  constructor(project) {
+  constructor(project, session = null) {
     this.project = project;
-    this.dir = project.workDir;
+    this.name = project.workName(session);
+    // A session that started an edit in the shared work/ (before work folders were per session) keeps it until done.
+    if (session && !fs.existsSync(path.join(project.dir, this.name))) {
+      const shared = project.state("work");
+      if (shared && shared.session === session && fs.existsSync(path.join(project.dir, "work"))) this.name = "work";
+    }
+    this.dir = path.join(project.dir, this.name);
     this.git = new Git(null);
   }
   exists() { return fs.existsSync(this.dir); }
-  info() { return this.project.state("work"); }
+  info() { return this.project.state(this.name); }
   dirty() { return this.exists() && !!this.git.run(["-C", this.dir, "status", "--porcelain"]); }
 
   // Checks out <commit>. Refuses to throw away edits not captured yet unless discard.
@@ -19,10 +26,19 @@ class WorkArea {
     if (!this.exists()) this.project.git.run(["worktree", "add", "-q", "--detach", this.dir, commit]);
     else {
       if (!discard && this.dirty())
-        throw new Error(`${this.dir} has edits not captured yet: capture them, or discard them (git -C <work> reset -q --hard; git -C <work> clean -fd)`);
+        throw new Error(`${this.dir} has edits not captured yet: capture them, or discard ${this.project.key} --force`);
       for (const args of [["reset", "-q"], ["checkout", "-q", "--detach", "-f", commit], ["clean", "-q", "-fd"]]) this.git.run(["-C", this.dir, ...args]);
     }
-    this.project.setState("work", { base: commit, replacing, session });
+    this.project.setState(this.name, { base: commit, replacing, session });
+  }
+
+  // Removes this checkout and what it was for. Refuses edits not captured yet unless force.
+  remove({ force = false } = {}) {
+    if (!this.exists()) return false;
+    if (!force && this.dirty()) throw new Error(`${this.dir} has edits not captured yet: capture them, or discard --force`);
+    this.project.git.run(["worktree", "remove", "--force", this.dir]);
+    fs.rmSync(path.join(this.project.dir, `${this.name}.json`), { force: true });
+    return true;
   }
 
   // Applies a patch with conflict markers where it clashes; returns the conflicting files.

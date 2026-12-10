@@ -14,8 +14,8 @@ hand-patched it, the patch would be swallowed into "stock". In that case:
 
 ### Change an addon (edit, capture, deploy)
 ```
-wow-addon-patcher edit Questie            # <store>/Questie/work/ = the current build
-# ... edit files under <store>/Questie/work/Questie/... ...
+wow-addon-patcher edit Questie            # your scratch checkout = the current build (it prints where)
+# ... edit files under <store>/Questie/work-<session>/Questie/... (or work/Questie/...) ...
 wow-addon-patcher capture Questie --title "Don't error on a nil quest id" --source me
 wow-addon-patcher show Questie <id>       # check the patch holds only the lines you meant
 wow-addon-patcher deploy Questie
@@ -26,8 +26,11 @@ wow-addon-patcher deploy Questie
   `--note` (repeatable), `--copy "src -> dst"` (repeatable, see below), `--slug` (file name part).
 - If another migration landed while you were editing, `capture` carries your edit onto the new build (3-way merge)
   and says so. It refuses only on a real clash. Then start again from the current build: `edit`, redo, `capture`.
-- `edit` refuses while `work/` holds edits that were never captured. Capture them, or discard them with
-  `git -C <store>/<project>/work reset -q --hard` and `git -C <store>/<project>/work clean -fd`.
+- **Where you edit**: each session has its own scratch checkout, `<store>/<project>/work-<session>/`, where the session
+  id comes from the config's `sessionEnv` (e.g. your agent runtime's session variable). Without a session id it is
+  `<store>/<project>/work/`. So two agents (or terminals with different ids) can edit the same addon at once.
+- `edit` refuses while your checkout holds edits that were never captured. Capture them, or throw them away with
+  `discard <project> --force`. `discard <project>` without `--force` removes a checkout that has nothing pending.
 
 ### The quick loop (edit in the game)
 Edit the file straight in the game folder, `/reload`, test, and when it works:

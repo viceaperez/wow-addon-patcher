@@ -60,7 +60,7 @@ If the project's notes file exists (`docTemplate`), read it before changing anyt
 
 **2. Change** (pick one)
 - Edit in `work/`:
-  `edit <project>`, then change files under `<store>/<project>/work/<Folder>/`, then
+  `edit <project>`, then change files under the checkout it prints (`<store>/<project>/work-<session>/<Folder>/`), then
   `capture <project> --title "..." --source "<you>"`.
 - A diff from a fork branch:
   `add <project> <file.diff> --directory <Folder> --title "..." --source "<you>" [--upstream <url>]`.
@@ -161,8 +161,10 @@ Adopt the installed release. Then, per test build:
   Another agent can capture between your `edit` and `capture`; the tool then carries your edit onto the new build
   and tells you (`the build moved since this edit started`). Only a real clash on the same lines is refused: run
   `edit` again and redo the change.
-- **`work/` is shared per project.** If `edit` says `work/` has edits not captured yet, they may be another agent's.
-  Don't discard them. Find out whose they are (`list` shows recent sources) or ask the person.
+- **Each session edits in its own checkout** (`work-<session>/`), as long as the config's `sessionEnv` names your
+  runtime's session variable, so agents don't share scratch files. Without a session id everyone shares `work/`: set
+  one. `discard <project>` only ever removes your own checkout. `doctor` lists every checkout with edits not captured
+  yet and the session it belongs to.
 - **"changed in game"** that you didn't cause means someone is in the middle of the quick loop. Don't `deploy --force`
   over it: ask, or wait for their `capture --from-game`.
 - **Use one `--source` name per agent or task**, the same every time, so `list` stays readable, e.g.
@@ -195,7 +197,7 @@ angle brackets:
 - Every change to an installed WoW addon, and every deploy into `<AddOns path>`, goes through wow-addon-patcher:
   `<command>` (config: `<path to wow-addon-patcher.json>`). Nothing else writes into the AddOns folder.
   If a task can't be done with it, stop and ask.
-- Flow: `status` → `list <project>` → `edit` → change files under `<store>/<project>/work/` →
+- Flow: `status` → `list <project>` → `edit` → change files under the checkout `edit` prints →
   `capture <project> --title "<what and why>" --source "<this agent's name>"` → `show <project> <id>` (only the intended
   lines) → `deploy <project>` → `status <project>` (expect "built").
   Quick loop: edit in the game folder, `/reload`, then `capture --from-game` right away.
