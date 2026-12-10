@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## v0.6 (2026-12-10)
+First release. The version counts the commits that added features or fixes so far (six).
+
 - First version: projects per patched addon, migrations, `adopt` (also from an existing git repo), `edit`, `capture`
   (also `--from-game`), `add`, `fix`, `set`, `build`, `deploy`, `revert`, `sync`, `status`, `list`, `show`, `addons`.
 - CurseForge app vendor source.
