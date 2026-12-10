@@ -24,7 +24,7 @@ command applies to all projects.
 | `sync [project...] [--partial] [--accept [--version <label>]]` | after an update: new vendor snapshot, re-apply, deploy; `--accept` (named projects only) takes a "changed in game" folder as the new stock version |
 | `link [folder...] [--force]` / `unlink <folder>...` | make / remove the config's linked folders |
 | `embed [path...] [--ref r] [--force]` | write the config's embedded copies |
-| `help` | usage of every command |
+| `help [command]` / `<command> --help` | every command's usage; with a command, its details and its wiki page |
 
 Global: `--config <file>`, `--json` (one JSON document instead of text: see
 [Using with AI agents](Using-with-AI-Agents#reading-results)). Environment: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_SOURCE`, plus

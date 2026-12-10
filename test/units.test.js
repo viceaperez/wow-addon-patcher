@@ -105,3 +105,25 @@ test("CurseForge source picks the instance holding the AddOns folder", t => {
   assert.equal(createVendorSource({ type: "none" }).byFolder("B"), null);
   assert.throws(() => createVendorSource({ type: "nope" }), /unknown vendorSource/);
 });
+
+test("help: every command has details and a wiki page; help <command>, <command> --help, unknown topics", () => {
+  const commands = require("../src/commands");
+  const { HELP } = require("../src/help");
+  const { main } = require("../src/cli");
+  for (const name of Object.keys(commands)) {
+    assert.ok(HELP[name], `help.js has no entry for "${name}"`);
+    assert.ok(HELP[name].text.length && HELP[name].page, `help for "${name}" is incomplete`);
+  }
+  assert.deepEqual(Object.keys(HELP).filter(n => !commands[n]), [], "help for commands that don't exist");
+  const run = (...argv) => { const lines = []; const code = main(argv, { out: l => lines.push(l) }); return { code, out: lines.join("\n") }; };
+  let r = run("help", "sync");
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^usage: wow-addon-patcher sync /);
+  assert.match(r.out, /--accept/);
+  assert.match(r.out, /More: https:\/\/github\.com\/.+\/wiki\/After-an-Addon-Update$/);
+  assert.match(run("set", "--help").out, /^usage: wow-addon-patcher set /);
+  r = run("help", "nope");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /no command "nope"/);
+  assert.match(run("help").out, /help <command> for details/);
+});

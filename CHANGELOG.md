@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.7 (2026-12-10)
+- `help <command>` (or `<command> --help`): what the command does in depth, its options, and the wiki page about it.
+- Wiki: a Getting started walkthrough and a FAQ.
+
 ## v1.6 (2026-12-10)
 - `diff <project> [<path>...]`: what the active migrations change in the stock files; `--update`: what the last addon
   update changed; `--game`: hand edits in the game since the last deploy; `--stat`: file names only.
