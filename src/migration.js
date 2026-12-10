@@ -68,6 +68,18 @@ class Migration {
     }
     return new Migration(this.file, h, this.body);
   }
+  // A copy without the Copy or Notes lines matching <value>: a Copy line matches by the whole line, its source or its
+  // AddOns path; a note by its text. Throws when nothing matches, so a typo doesn't pass silently.
+  without(field, value) {
+    const key = /^notes?$/i.test(field) ? "Notes" : /^copy$/i.test(field) ? "Copy" : null;
+    if (!key) throw new Error(`only copy and note lines can be removed (copy-=, note-=), not "${field}"`);
+    const want = value.trim();
+    const matches = line => key === "Notes" ? line.trim() === want
+      : line.trim() === want || line.split(/\s*->\s*/).map(x => x.trim()).includes(want);
+    const kept = (this.header[key] || []).filter(l => !matches(l));
+    if (kept.length === (this.header[key] || []).length) throw new Error(`no ${key === "Copy" ? "Copy" : "Notes"} line matches "${want}"`);
+    return new Migration(this.file, { ...this.header, [key]: kept }, this.body);
+  }
   withBody(body) { return new Migration(this.file, this.header, body); }
 }
 

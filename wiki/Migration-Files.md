@@ -26,8 +26,8 @@ diff --git a/SomeAddon/Core.lua b/SomeAddon/Core.lua
 - **Copy** sources: a path relative to the config's `root`, or `<repo>:<path>` / `<repo>@<ref>:<path>` for a repo in the
   config's `repos` (taken from the commit, never the working tree). Copies are removed again by `revert` and when their
   migration is no longer active.
-- Change the header with `set`. It can only *add* `Copy` and `Notes` lines, so edit those by hand and run `build`
-  afterwards. Never edit the diff by hand: `fix` and `capture` rewrite it for you.
+- Change the header with `set` (`copy=` / `note=` add a line, `copy-=` / `note-=` remove one). Never edit the diff by
+  hand: `fix` and `capture` rewrite it for you.
 
 ## Store layout
 ```
@@ -43,6 +43,7 @@ diff --git a/SomeAddon/Core.lua b/SomeAddon/Core.lua
     work-<session>.json what that checkout was prepared for (base commit, migration being repaired, session)
     build-state.json    the last build: head commit and each migration's outcome
     copies.json         which commit each repo-sourced copy holds
+    copy-targets.json   the AddOns paths the last deploy copied in (removed again once no migration declares them)
     .lock               present while a command writes this project
 ```
 The previous stock version is always one commit back on `vendor`, so this shows what an update changed:

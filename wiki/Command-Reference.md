@@ -15,7 +15,7 @@ command applies to all projects.
 | `add <project> <diff> --title t --source s [--directory d] [-p N] [--keep-eol] [--origin o] [--upstream u]` | a diff made elsewhere → a migration |
 | `fix <project> <migration>` | prepare your scratch checkout to repair a migration that no longer applies |
 | `discard <project> [--force]` | remove your scratch checkout; `--force` also throws away edits not captured yet |
-| `set <project> <migration> key=value...` | change header fields: `status`, `upstream`, `note`, `title`, `copy` |
+| `set <project> <migration> key=value...` | change header fields: `status`, `upstream`, `title`; `note=` / `copy=` add a line, `note-=` / `copy-=` remove one |
 | `build [project...]` | rebuild and report each migration's outcome; doesn't touch the game |
 | `deploy [project...] [--partial] [--force]` | build, then make the game hold it |
 | `revert [project...]` | stock files back, copies removed |

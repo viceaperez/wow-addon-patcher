@@ -45,7 +45,7 @@ function build(project, { until } = {}) {
 function writeExclude(project) {
   const info = path.join(project.git.gitDir, "info");
   fs.mkdirSync(info, { recursive: true });
-  fs.writeFileSync(path.join(info, "exclude"), project.migrations.copyTargets().map(t => `/${t.replace(/^\/+/, "")}`).join("\n") + "\n");
+  fs.writeFileSync(path.join(info, "exclude"), project.copyTargets().map(t => `/${t.replace(/^\/+/, "")}`).join("\n") + "\n");
 }
 
 function describe(r) {

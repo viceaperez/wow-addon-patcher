@@ -95,6 +95,37 @@ test("copies are deployed, and removed with their empty folder when the migratio
   void text;
 });
 
+test("set copy-= / note-= remove header lines; a dropped copy leaves the game on the next deploy", t => {
+  const f = setup(t);
+  fs.mkdirSync(path.join(f.root, "lib", "Other"), { recursive: true });
+  fs.writeFileSync(path.join(f.root, "lib", "Other", "Other.lua"), "-- other\n");
+  ok(f.run("edit", "Foo"));
+  f.editLine("Foo/Foo.toc", 4, "Libs\\MyLib\\MyLib.lua", f.work("Foo/Foo.toc"));
+  ok(f.run("capture", "Foo", "--title", "Load MyLib", "--copy", "lib/MyLib -> Foo/Libs/MyLib", "--note", "keep me", "--note", "drop me"));
+  ok(f.run("deploy", "Foo"));
+
+  // Replace a copy line (remove by its AddOns path, add the new one) and remove a note, in one call.
+  ok(f.run("set", "Foo", "mylib", "copy-=Foo/Libs/MyLib", "copy=lib/Other -> Foo/Libs/Other", "note-=drop me"), /deploy Foo if the status or the copies changed/);
+  const show = ok(f.run("show", "Foo", "mylib")).out;
+  assert.match(show, /# Copy: lib\/Other -> Foo\/Libs\/Other/);
+  assert.doesNotMatch(show, /MyLib ->/);
+  assert.match(show, /# Notes: keep me/);
+  assert.doesNotMatch(show, /drop me/);
+  // The old copy is still in the game but no longer declared: it isn't read as a hand edit, and deploy removes it.
+  ok(f.run("status", "Foo"), /Foo +built, copies missing \(deploy\)/);
+  ok(f.run("deploy", "Foo"));
+  assert.ok(!fs.existsSync(f.path("Foo/Libs/MyLib")), "the dropped copy is removed");
+  assert.ok(fs.existsSync(f.path("Foo/Libs/Other/Other.lua")));
+  ok(f.run("status", "Foo"), /Foo +built \|/);
+
+  // A line matched by its source works too; nothing matching is an error, and the file is left as it was.
+  ok(f.run("set", "Foo", "mylib", "copy-=lib/Other"));
+  fails(f.run("set", "Foo", "mylib", "copy-=nothing/like/this"), /no Copy line matches "nothing\/like\/this"/);
+  fails(f.run("set", "Foo", "mylib", "title-=x"), /only copy and note lines can be removed/);
+  ok(f.run("deploy", "Foo"));
+  assert.ok(!fs.existsSync(f.path("Foo/Libs")), "last copy gone, empty Libs folder pruned");
+});
+
 test("set keeps every note= given", t => {
   const f = setup(t);
   addWorkMigration(f, "One", "Foo/Core.lua", 2, "x");

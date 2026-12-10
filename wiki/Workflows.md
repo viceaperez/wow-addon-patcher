@@ -61,8 +61,14 @@ wow-addon-patcher set Questie <id> status=upstreamed   # the author shipped it
 wow-addon-patcher set Questie <id> status=dropped      # abandoned or superseded
 wow-addon-patcher deploy Questie                       # status changes take effect on deploy
 ```
-Also `upstream=<url>`, `note=<text>` (adds a note), `title=<text>`, `copy=<src -> dst>` (adds a copy line). Never
-delete a migration file of someone else's: drop it, so the history stays.
+Also `upstream=<url>`, `title=<text>`, `note=<text>` (adds a note), `copy=<src -> dst>` (adds a copy line), and
+`note-=<text>` / `copy-=<line, source or AddOns path>` to remove one. Pairs apply in order, so this replaces a copy:
+```
+wow-addon-patcher set Questie <id> "copy-=Questie/Libs/MyLib" "copy=MyLib:MyLib-1.0 -> Questie/Libs/MyLib"
+wow-addon-patcher deploy Questie        # the old copy is removed, the new one written
+```
+A `copy-=` or `note-=` that matches nothing is an error, and nothing is saved. Never delete a migration file of
+someone else's: drop it, so the history stays.
 
 `<id>` can be the full file name without `.patch`, or any unique part of it (the slug or the timestamp).
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3 (2026-12-10)
+- `set ... copy-=<line, source or AddOns path>` and `note-=<text>` remove header lines; with `copy=` in the same call they
+  replace a copy. A removal that matches nothing is an error.
+- Fix: a copy whose `Copy` line was removed stayed in the game and made the addon read as "changed in game". `deploy`
+  now records the copies it wrote (`copy-targets.json`) and removes the ones no migration declares any more.
+
 ## v1.2 (2026-12-10)
 - Each session edits in its own scratch checkout, `work-<session>/` (session id from `sessionEnv`; `work/` without
   one), so agents editing the same addon no longer share files. An edit a session started in the shared `work/` before
