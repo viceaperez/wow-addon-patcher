@@ -86,6 +86,23 @@ wow-addon-patcher status <project>          # expect "built"
 there. Commands that change a project end their message with a reminder naming the notes file when one is configured.
 
 ## Reading results
+**Use `--json`.** Every command takes it and prints one JSON document instead of text lines:
+```json
+{ "command": "status", "ok": true, "results": [
+  { "name": "Foo", "message": "built | vendor 1.2 | 1 active of 1 migrations", "level": "ok",
+    "kind": "project", "state": "built", "vendor": "1.2", "active": 1, "total": 1, "problems": [], "links": {}, "copies": {} } ] }
+```
+- `ok` matches the exit code. Each result has `name`, `message` (the text line) and `level`: `ok`, `warn` (look at it:
+  `ALREADY IN VENDOR`, `CONFLICTS`, a doctor warning) or `error`. Branch on `level` and the structured fields, never
+  on the wording of `message`.
+- Structured fields, by command: `status` → `kind` (`project`, `link`, `embed`), `state` and, for projects, `vendor`,
+  `active`, `total`, `problems`, `links`, `copies`. `list` → `project`, `vendor`, `fileId`, `doc`, `migrations` (id,
+  status, title, source, upstream, origin, copies, files). `show` → `header`, `patch`. `build`, `deploy`, `sync`,
+  `capture` → `migrations` with each one's `outcome` (`applied`, `applied (3-way merge)`, `already in vendor`, `failed`,
+  or the status of an inactive one) and `detail`. `doctor` → `level` per finding.
+- Free text a command prints besides its results goes into a `text` array.
+
+Without `--json`:
 - Output is one line per project or folder: `<name padded to 24 chars> <message>`. Parse the first 24 columns as
   the name and treat the rest as free text. Don't match whole sentences: they may change. Match these markers:
   - `ERROR:`, `FAILED`, `INCOMPLETE`, `NOT deployed`: something needs attention (these also set exit code 1);

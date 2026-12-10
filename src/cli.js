@@ -21,7 +21,7 @@ function parseArgs(argv) {
 
 function help(out) {
   out("wow-addon-patcher: patches to installed WoW addons, kept as ordered migrations on top of the stock files.\n");
-  out("usage: wow-addon-patcher <command> [args] [--config <file>]\n");
+  out("usage: wow-addon-patcher <command> [args] [--config <file>] [--json]\n");
   for (const c of Object.values(commands)) out(`  ${c.usage}\n      ${c.summary}`);
 }
 
@@ -35,10 +35,13 @@ function main(argv, { out = console.log, env = process.env, cwd = process.cwd() 
   }
   let ctx;
   try {
-    ctx = new Context({ config: loadConfig({ file: opts.config, env, cwd, allowMissing: !!commands[name].createsConfig }), out });
+    ctx = new Context({ config: loadConfig({ file: opts.config, env, cwd, allowMissing: !!commands[name].createsConfig }), out, json: !!opts.json, command: name });
     commands[name].run(ctx, args, opts);
   } catch (e) {
-    if (!ctx) { out(`ERROR ${e.message}`); return 1; }
+    if (!ctx) {
+      out(opts.json ? JSON.stringify({ command: name, ok: false, results: [{ name: "ERROR", message: e.message, level: "error" }] }, null, 2) : `ERROR ${e.message}`);
+      return 1;
+    }
     ctx.report("ERROR", e.message.split("\n")[0]);
   }
   return ctx.flush() ? 1 : 0;

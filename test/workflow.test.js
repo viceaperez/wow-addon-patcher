@@ -201,6 +201,51 @@ test("sync after an update: re-applies, notices a migration upstream shipped", t
   assert.deepEqual(meta.vendorHistory.map(v => [v.version, v.fileId]), [["1.0.0", 100], ["1.1.0", 101]]);
 });
 
+test("--json: one document per run, with the same exit code and structured fields", t => {
+  const f = setup(t);
+  const json = (...argv) => { const r = f.run(...argv, "--json"); return { ...r, doc: JSON.parse(r.out) }; };
+  addWorkMigration(f, "Touch line 12", "Foo/Core.lua", 12, "local core12 = 'ours'");
+
+  let r = json("status");
+  assert.equal(r.code, 0);
+  assert.equal(r.doc.command, "status");
+  assert.equal(r.doc.ok, true);
+  assert.deepEqual(r.doc.results.map(x => [x.name, x.kind, x.state, x.active, x.total, x.level]), [["Foo", "project", "stock (deploy)", 1, 1, "ok"]]);
+  assert.match(r.doc.results[0].message, /stock \(deploy\) \| vendor 1\.0\.0/, "the text message is kept");
+
+  r = json("list", "Foo");
+  assert.deepEqual(r.doc.results[0].migrations.map(m => [m.status, m.title, m.source, m.files]), [["active", "Touch line 12", "test A", ["Foo/Core.lua"]]]);
+  assert.equal(r.doc.results[0].project.id, 4242);
+  assert.ok(!r.doc.text, "no free text when the data is structured");
+  r = json("show", "Foo", "touch-line-12");
+  assert.equal(r.doc.results[0].header.Title, "Touch line 12");
+  assert.match(r.doc.results[0].patch, /^diff --git a\/Foo\/Core\.lua/);
+
+  // A failing sync: exit 1, ok false, the failed migration's outcome on the project's result.
+  ok(f.run("deploy", "Foo"));
+  const core = f.read("Foo/Core.lua").split("\r\n");
+  core[11] = "local core12 = 'theirs'";
+  f.installStock("2.0.0", 200, { "Foo/Core.lua": core.slice(0, -1) });
+  r = json("sync", "Foo");
+  assert.equal(r.code, 1);
+  assert.equal(r.doc.ok, false);
+  const foo = r.doc.results.find(x => x.name === "Foo");
+  assert.equal(foo.level, "error");
+  assert.deepEqual(foo.migrations.map(m => [m.outcome, typeof m.detail]), [["failed", "string"]]);
+  r = json("fix", "Foo", "touch-line-12");
+  assert.equal(r.doc.results[0].level, "warn", "conflicts to resolve");
+
+  // doctor sets each finding's level; an error before the run starts is JSON too.
+  r = json("doctor");
+  assert.ok(r.doc.results.some(x => x.name === "Foo" && x.level === "warn"));
+  assert.ok(r.doc.results.some(x => x.name === "node" && x.level === "ok"));
+  r = json("status", "--config", "missing.json");
+  assert.equal(r.code, 1);
+  assert.deepEqual([r.doc.ok, r.doc.results[0].name, r.doc.results[0].level], [false, "ERROR", "error"]);
+  // Text output is unchanged without the flag.
+  ok(f.run("status"), /^Foo {21}PROBLEMS|^Foo +\S/m);
+});
+
 test("a new version is detected from the toc even without a file id change", t => {
   const f = setup(t);
   ok(f.run("deploy", "Foo"));

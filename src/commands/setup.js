@@ -60,7 +60,7 @@ const doctor = {
   name: "doctor", usage: "doctor", summary: "check the setup: node, git, config, AddOns, vendor source, store, every project, links, repos, embeds",
   run(ctx) {
     const findings = runChecks(ctx);
-    for (const f of findings) ctx.report(f.name, f.level === "ok" ? `ok: ${f.msg}` : f.level === "warn" ? `WARN: ${f.msg}` : `ERROR: ${f.msg}`);
+    for (const f of findings) ctx.report(f.name, f.level === "ok" ? `ok: ${f.msg}` : f.level === "warn" ? `WARN: ${f.msg}` : `ERROR: ${f.msg}`, { level: f.level });
     const n = l => findings.filter(f => f.level === l).length;
     ctx.report("doctor", `${n("error")} errors, ${n("warn")} warnings${n("error") ? "" : n("warn") ? ": works, see the warnings" : ": all good"}`);
   },

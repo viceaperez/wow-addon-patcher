@@ -12,11 +12,16 @@ const { EmbedSet } = require("./embeds");
 const path = require("path");
 
 class Context {
-  constructor({ config = loadConfig(), out = console.log } = {}) {
+  // json: print one JSON document at the end instead of text lines (--json). command: its name, for that document.
+  constructor({ config = loadConfig(), out = console.log, json = false, command = null } = {}) {
     this.config = config;
     this.store = new ProjectStore(config.store);
     this.lines = [];
     this.out = out;
+    this.json = json;
+    this.command = command;
+    this.pending = {};
+    this.text = [];
   }
   get source() { return this._source || (this._source = createVendorSource(this.config.vendorSource, this.config.addons)); }
   get vendor() {
@@ -56,14 +61,39 @@ class Context {
       finally { if (unlock) unlock(); }
     }
   }
-  report(name, msg) { this.lines.push([name, msg]); }
-  log(line) { this.out(line); }
+  // One result line: <name> <message>. data: structured fields for --json (text output doesn't show them).
+  report(name, msg, data = null) {
+    const extra = this.pending[name];
+    delete this.pending[name];
+    this.lines.push([name, msg, extra || data ? { ...extra, ...data } : null]);
+  }
+  // Structured fields for the next report about <name> (e.g. each migration's outcome before "build complete").
+  attach(name, data) { this.pending[name] = { ...this.pending[name], ...data }; }
+  // Free text (list, show, build outcomes). With --json it goes to the document's "text" array.
+  log(line) { if (this.json) this.text.push(line); else this.out(line); }
+
+  // Prints the results; returns true if anything failed (exit code 1).
   flush() {
-    for (const [n, m] of this.lines) this.out(`${n.padEnd(24)} ${m}`);
-    const failed = this.lines.some(([n, m]) => n === "ERROR" || /^ERROR|FAILED|INCOMPLETE|NOT deployed/.test(m));
+    for (const [name, data] of Object.entries(this.pending)) this.lines.push([name, "", data]);
+    this.pending = {};
+    const failed = this.lines.some(([n, m]) => isFailure(n, m));
+    if (this.json) {
+      const results = this.lines.map(([name, message, data]) => ({ name, message, level: levelOf(name, message, data), ...data }));
+      this.out(JSON.stringify({ command: this.command, ok: !failed, results, ...(this.text.length ? { text: this.text } : {}) }, null, 2));
+      this.text = [];
+    } else for (const [n, m] of this.lines) this.out(`${n.padEnd(24)} ${m}`);
     this.lines = [];
     return failed;
   }
 }
 
-module.exports = { Context };
+// A result that makes the run fail (exit code 1).
+function isFailure(name, msg) { return name === "ERROR" || /^ERROR|FAILED|INCOMPLETE|NOT deployed/.test(msg); }
+// "error" | "warn" | "ok" for --json: a command may set it (doctor); otherwise it follows the message.
+function levelOf(name, msg, data) {
+  if (data && data.level) return data.level;
+  if (isFailure(name, msg)) return "error";
+  return /^WARN|ALREADY IN VENDOR|CONFLICTS/.test(msg) ? "warn" : "ok";
+}
+
+module.exports = { Context, isFailure, levelOf };

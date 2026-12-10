@@ -29,7 +29,8 @@ with Node 20 and 22. On Windows the tests use real junctions.
 
 ## Adding things
 - **A command**: an object `{ name, usage, summary, run(ctx, args, opts) }` in a module under `src/commands/`, listed
-  in `src/commands/index.js`. Report results with `ctx.report(name, message)`. A message that starts with `ERROR` or
+  in `src/commands/index.js`. Report results with `ctx.report(name, message, data)`; `data` holds the structured fields `--json` adds to the
+  result (text output ignores them), and `ctx.attach(name, data)` adds fields to the next result about `name`. A message that starts with `ERROR` or
   contains `FAILED`, `INCOMPLETE` or `NOT deployed` sets exit code 1. Commands that write wrap each project in
   `ctx.each(...)`, which takes the project lock and keeps one project's error from stopping the others.
 - **A vendor source** (another addon manager): a class in `src/sources/` with `name`, `list()` → `[{ projectId,
