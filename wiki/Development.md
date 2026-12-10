@@ -52,6 +52,7 @@ Versions are `X.Y`: each feature or fix is its own release (`Y + 1`); docs-only 
    of `CHANGELOG.md`.
 2. After merging: tag `vX.Y` on `main`, push the tag, and publish a GitHub release from that section of the changelog.
 3. The `publish` workflow then runs the tests, checks the tag matches `package.json`, and publishes to npm with
-   provenance. It needs the repository secret `NPM_TOKEN` (an npm automation token); without it, it publishes nothing
-   and says so. It can also be run by hand (Actions → publish), which publishes the current version if npm doesn't
-   have it yet.
+   provenance through **trusted publishing**: the package's settings on npmjs.com trust this repo's `publish.yml`, so
+   no npm token is stored anywhere. It can also be run by hand (Actions → publish), which publishes the current
+   version if npm doesn't have it yet. Renaming or moving the workflow file means updating the trusted publisher on
+   npmjs.com too.

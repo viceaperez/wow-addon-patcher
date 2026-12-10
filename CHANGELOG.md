@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Published on npm (`npm install -g wow-addon-patcher`). Releases publish through npm trusted publishing: no token
+  is stored.
+
 ## v1.10 (2026-12-10)
 - Fix: an edit saved with other line breaks (Git Bash `sed -i` and some editors write CRLF files as LF) was captured
   as a whole-file rewrite. `capture` now gives each edited file that was all CRLF or all LF its line endings back and

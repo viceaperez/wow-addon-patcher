@@ -25,24 +25,23 @@ notices when the author has shipped the fix and the patch is no longer needed.
 ## Setup
 Requires Node.js 20+ and git. No dependencies.
 ```
-git clone https://github.com/viceaperez/wow-addon-patcher
+npm install -g wow-addon-patcher                  # or run any command with npx wow-addon-patcher <command>
 ```
 In the folder you'll work from:
 ```
-node wow-addon-patcher/bin/wow-addon-patcher.js init               # finds your WoW client, writes wow-addon-patcher.json
-node wow-addon-patcher/bin/wow-addon-patcher.js doctor             # checks the setup
+wow-addon-patcher init                            # finds your WoW client, writes wow-addon-patcher.json
+wow-addon-patcher doctor                          # checks the setup
 ```
 Then:
 ```
-node wow-addon-patcher/bin/wow-addon-patcher.js adopt Questie      # start managing an installed (stock) addon
-node wow-addon-patcher/bin/wow-addon-patcher.js edit Questie       # <store>/Questie/work/ = the current build
-   ... edit the files under addon-patches/Questie/work/Questie/ ...
-node wow-addon-patcher/bin/wow-addon-patcher.js capture Questie --title "Don't error on a nil quest id" --source me
-node wow-addon-patcher/bin/wow-addon-patcher.js deploy Questie     # write it into the game
-node wow-addon-patcher/bin/wow-addon-patcher.js sync               # after the addon manager updated your addons
+wow-addon-patcher adopt Questie                   # start managing an installed (stock) addon
+wow-addon-patcher edit Questie                    # your scratch checkout = the current build (it prints where)
+   ... edit the files there ...
+wow-addon-patcher capture Questie --title "Don't error on a nil quest id" --source me
+wow-addon-patcher deploy Questie                  # write it into the game
+wow-addon-patcher sync                            # after the addon manager updated your addons
 ```
-(`npm link` in the clone gives you a plain `wow-addon-patcher` command.) Keep the store private: patches contain
-pieces of the addons' code.
+Keep the store private: patches contain pieces of the addons' code.
 
 ## Documentation
 Everything else is in the **[wiki](https://github.com/viceaperez/wow-addon-patcher/wiki)**: concepts, every config key,
