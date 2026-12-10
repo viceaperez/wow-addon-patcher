@@ -2,11 +2,36 @@
   "name": "wow-addon-patcher",
   "version": "1.9.0",
   "description": "Keep your patches to installed World of Warcraft addons as ordered migrations on top of the stock files, and re-apply them after every addon update.",
-  "bin": { "wow-addon-patcher": "bin/wow-addon-patcher.js" },
+  "bin": {
+    "wow-addon-patcher": "bin/wow-addon-patcher.js"
+  },
   "main": "src/cli.js",
-  "files": ["bin", "src"],
-  "scripts": { "test": "node --test" },
-  "engines": { "node": ">=20" },
-  "keywords": ["world-of-warcraft", "wow", "addons", "patch", "migrations", "curseforge"],
-  "repository": { "type": "git", "url": "https://github.com/viceaperez/wow-addon-patcher.git" }
+  "files": [
+    "bin",
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "world-of-warcraft",
+    "wow",
+    "addons",
+    "patch",
+    "migrations",
+    "curseforge"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/viceaperez/wow-addon-patcher.git"
+  },
+  "license": "MIT",
+  "author": "Vichaoss",
+  "homepage": "https://github.com/viceaperez/wow-addon-patcher/wiki",
+  "bugs": {
+    "url": "https://github.com/viceaperez/wow-addon-patcher/issues"
+  }
 }
