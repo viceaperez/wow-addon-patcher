@@ -10,8 +10,10 @@ function newHeader(ctx, opts) {
   };
 }
 
+// Each migration's outcome: text lines, or a "migrations" field on the project's result with --json.
 function logResults(ctx, project, results) {
-  for (const r of results) ctx.log(`  ${project.key}: ${r.id}  ${describe(r)}`);
+  if (ctx.json) ctx.attach(project.key, { migrations: results.map(r => ({ id: r.id, outcome: r.outcome, detail: r.detail || null })) });
+  else for (const r of results) ctx.log(`  ${project.key}: ${r.id}  ${describe(r)}`);
 }
 
 function logReminder(ctx, project) {

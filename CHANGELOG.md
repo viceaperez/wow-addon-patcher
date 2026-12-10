@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1 (2026-12-10)
+- `--json` on every command: one JSON document (`command`, `ok` = exit code, `results` with `name`, `message`, `level`
+  and structured fields: states, migrations and their outcomes, copies, doctor levels) instead of text lines, for
+  agents and scripts.
+
 ## v1.0 (2026-12-10)
 - `init`: finds your WoW clients (from the CurseForge app's list and the usual install folders), picks one or asks
   which, works out its toc suffix and writes `wow-addon-patcher.json`.

@@ -23,7 +23,8 @@ command applies to all projects.
 | `embed [path...] [--ref r] [--force]` | write the config's embedded copies |
 | `help` | usage of every command |
 
-Global: `--config <file>`. Environment: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_SOURCE`, plus
+Global: `--config <file>`, `--json` (one JSON document instead of text: see
+[Using with AI agents](Using-with-AI-Agents#reading-results)). Environment: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_SOURCE`, plus
 whatever `sessionEnv` names (recorded as `# Session:`).
 
 **Output**: one line per project or folder, `<name padded to 24> <message>`. The exit code is 1 if any line is an
