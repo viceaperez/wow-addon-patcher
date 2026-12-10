@@ -376,7 +376,7 @@ test("a folder linked to the player's own git repo: read through the link, deplo
   assert.ok(!ls.some(x => x.startsWith("Foo/.git/")), "the linked repo's .git is not");
   assert.ok(!ls.includes("Foo/notes.bak"), "files the linked repo ignores are not");
   assert.ok(ls.includes("Foo_Data/Data.lua"), "the package's other (plain) folders still are");
-  ok(f.run("status", "Foo"), new RegExp(`linked: Foo -> ${repo.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}`));
+  ok(f.run("status", "Foo"), new RegExp(`linked: Foo -> ${fs.realpathSync(repo).replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}`));
 
   ok(f.run("edit", "Foo"));
   f.editLine("Foo/Core.lua", 6, "local core6 = 'through the link'", f.work("Foo/Core.lua"));
