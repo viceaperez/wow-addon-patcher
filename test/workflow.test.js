@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
 const { execFileSync } = require("child_process");
-const { Fixture } = require("./fixture");
+const { Fixture, luaLines } = require("./fixture");
 
 function setup(t) {
   const f = new Fixture();
@@ -610,4 +610,37 @@ test("an edit started in the shared work/ before per-session folders is still ca
   assert.match(f.read("Foo/Core.lua"), /'old work'/);
   // Another session doesn't pick it up.
   ok(f.run({ WAP_SESSION: "session-C" }, "edit", "Foo"), /work-session-C/);
+});
+
+test("sync --accept: an update the tool can't recognise (no vendor source, no toc version) is taken as the new stock", t => {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  const cfg = JSON.parse(fs.readFileSync(f.config, "utf8"));
+  fs.writeFileSync(f.config, JSON.stringify({ ...cfg, vendorSource: { type: "none" } }));
+  const noVersion = {
+    "Foo/Foo.toc": ["## Interface: 11508", "## Title: Foo", "", "Core.lua", "UI.lua"],
+    "Foo/Foo_Vanilla.toc": ["## Interface: 11508", "## Title: Foo", "", "Core.lua", "UI.lua"],
+    "Foo_Data/Foo_Data.toc": ["## Interface: 11508", "", "Data.lua"],
+  };
+  f.installStock("x", 100, noVersion);
+  ok(f.run("adopt", "Foo"));
+  ok(f.run("status", "Foo"), /vendor unknown/);
+  addWorkMigration(f, "Ours on line 12", "Foo/Core.lua", 12, "local core12 = 'ours'");
+  ok(f.run("deploy", "Foo"));
+
+  // Updated by hand: the new Core.lua overwrites the patched one. Nothing says it's a new version.
+  const core = luaLines("core");
+  core[29] = "local core30 = 'v2'";
+  f.installStock("x", 100, { ...noVersion, "Foo/Core.lua": core });
+  ok(f.run("status", "Foo"), /changed in game/);
+  ok(f.run("sync"), /Foo +changed in game .*check by hand \(if it's an update the tool couldn't recognise: sync Foo --accept\)/);
+  fails(f.run("deploy", "Foo"), /not deploying/);
+  fails(f.run("sync", "--accept"), /name the projects/);
+
+  const r = ok(f.run("sync", "Foo", "--accept", "--version", "2.0-manual"), /accepted what the game holds as the new stock version \(2\.0-manual\)/);
+  assert.match(r.out, /vendor 2\.0-manual recorded, migrations re-applied, deployed/);
+  assert.match(f.read("Foo/Core.lua"), /local core30 = 'v2'/);
+  assert.match(f.read("Foo/Core.lua"), /local core12 = 'ours'/);
+  ok(f.run("status", "Foo"), /Foo +built \| vendor 2\.0-manual/);
+  ok(f.run("sync"), /Foo +up to date/);
 });

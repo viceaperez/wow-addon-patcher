@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4 (2026-12-10)
+- `sync <project> --accept [--version <label>]`: take a "changed in game" folder as the new stock version, for updates
+  the tool can't recognise (an addon installed by hand whose tocs carry no version), then re-apply and deploy. Only for
+  projects named. A plain `sync` now suggests it for projects that changed in game.
+
 ## v1.3 (2026-12-10)
 - `set ... copy-=<line, source or AddOns path>` and `note-=<text>` remove header lines; with `copy=` in the same call they
   replace a copy. A removal that matches nothing is an error.

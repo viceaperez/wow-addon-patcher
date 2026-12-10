@@ -19,7 +19,7 @@ command applies to all projects.
 | `build [project...]` | rebuild and report each migration's outcome; doesn't touch the game |
 | `deploy [project...] [--partial] [--force]` | build, then make the game hold it |
 | `revert [project...]` | stock files back, copies removed |
-| `sync [project...] [--partial]` | after an update: new vendor snapshot, re-apply, deploy |
+| `sync [project...] [--partial] [--accept [--version <label>]]` | after an update: new vendor snapshot, re-apply, deploy; `--accept` (named projects only) takes a "changed in game" folder as the new stock version |
 | `link [folder...] [--force]` / `unlink <folder>...` | make / remove the config's linked folders |
 | `embed [path...] [--ref r] [--force]` | write the config's embedded copies |
 | `help` | usage of every command |
