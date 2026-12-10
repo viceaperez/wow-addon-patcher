@@ -82,6 +82,13 @@ test("args: repeatable --copy/--note, --k=v, -p", () => {
   assert.deepEqual(opts, { title: "T", copy: ["a -> b", "c -> d"], "from-game": true, p: "2", note: ["n"] });
 });
 
+test("args: on/off flags never take the next word as their value", () => {
+  assert.deepEqual(parseArgs(["Foo", "--stat", "Foo/Core.lua"]), { args: ["Foo", "Foo/Core.lua"], opts: { stat: true } });
+  assert.deepEqual(parseArgs(["--accept", "Foo", "--version", "2.0"]), { args: ["Foo"], opts: { accept: true, version: "2.0" } });
+  assert.deepEqual(parseArgs(["--json", "Foo", "--force", "Bar", "--game", "x"]).args, ["Foo", "Bar", "x"]);
+  assert.deepEqual(parseArgs(["Foo", "--from-game", "--title", "T"]).opts, { "from-game": true, title: "T" });
+});
+
 test("CurseForge source picks the instance holding the AddOns folder", t => {
   const d = tmp(t);
   const manifest = path.join(d, "m.json");

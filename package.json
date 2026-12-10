@@ -1,6 +1,6 @@
 {
   "name": "wow-addon-patcher",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Keep your patches to installed World of Warcraft addons as ordered migrations on top of the stock files, and re-apply them after every addon update.",
   "bin": { "wow-addon-patcher": "bin/wow-addon-patcher.js" },
   "main": "src/cli.js",
