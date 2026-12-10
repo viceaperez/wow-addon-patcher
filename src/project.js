@@ -25,6 +25,9 @@ class Project {
   }
   // The scratch checkout of one session ("work-<session>"), or the shared "work" when there's no session id.
   workName(session) { return session ? `work-${String(session).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 48)}` : "work"; }
+  // Every AddOns path a migration declares as a copy, plus the ones the last deploy wrote (a Copy line may be gone
+  // since): never part of a snapshot of the game, and removed again when no active migration wants them.
+  copyTargets() { return [...new Set([...this.migrations.copyTargets(), ...(this.state("copy-targets") || [])])]; }
   // Every scratch checkout that exists: [{ name, dir }].
   workAreas() {
     return fs.existsSync(this.dir) ? fs.readdirSync(this.dir).filter(n => (n === "work" || n.startsWith("work-")) && fs.statSync(path.join(this.dir, n)).isDirectory())

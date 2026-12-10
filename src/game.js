@@ -47,7 +47,7 @@ class GameFolder {
     });
     // git doesn't follow a link (one to a repo becomes a single "embedded repository" entry): read it where it points.
     for (const [folder, target] of Object.entries(links)) {
-      const skip = project.migrations.copyTargets().filter(t => t.startsWith(`${folder}/`)).map(t => `:(exclude)${t.slice(folder.length + 1)}`);
+      const skip = project.copyTargets().filter(t => t.startsWith(`${folder}/`)).map(t => `:(exclude)${t.slice(folder.length + 1)}`);
       const sub = git.withIndex(env => {
         git.run(["add", "-A", "--", ".", ...skip], { env, workTree: target });
         return git.run(["write-tree"], { env });
@@ -82,10 +82,11 @@ class GameFolder {
     const files = new Set([...git.diffNames(vendor, build), ...git.diffNames(vendor, deployed), ...(force ? git.diffNames(this.tree(project), build) : [])]);
     this.writeFrom(project, build, files);
     const keep = new Set(project.migrations.activeCopies().map(c => c[1]));
-    for (const t of project.migrations.copyTargets()) if (!keep.has(t)) this.removeCopy(t);
+    for (const t of project.copyTargets()) if (!keep.has(t)) this.removeCopy(t);
     const copied = {};
     for (const [src, dst] of project.migrations.activeCopies()) { const r = this.copyIn(src, dst); if (r) copied[dst] = r; }
     project.setState("copies", copied);
+    project.setState("copy-targets", [...keep]);
     git.updateRef("refs/deployed", build);
     return files.size;
   }
@@ -96,8 +97,9 @@ class GameFolder {
     const vendor = git.rev("refs/heads/vendor"), build = git.rev("refs/heads/build"), deployed = git.rev("refs/deployed");
     const files = new Set([...git.diffNames(vendor, build), ...git.diffNames(vendor, deployed)]);
     this.writeFrom(project, vendor, files);
-    for (const t of project.migrations.copyTargets()) this.removeCopy(t);
+    for (const t of project.copyTargets()) this.removeCopy(t);
     project.setState("copies", {});
+    project.setState("copy-targets", []);
     git.updateRef("refs/deployed", vendor);
     return files.size;
   }

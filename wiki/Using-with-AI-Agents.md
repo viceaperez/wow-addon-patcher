@@ -28,9 +28,8 @@ step.
 1. **The tool is the only writer of the AddOns folder.** No copying files in, no editing files there and leaving them,
    no other script deploying a managed addon. If something can't be done with the tool, stop and ask the person.
    Don't work around it.
-2. **Never edit the store by hand**: not `vendor.git` and its refs, not `addon.json`, not the patch bodies. Header
-   lines are the one exception, when `set` can't express the change (it can only *add* `Copy` and `Notes` lines).
-   Run `build <project>` afterwards and check `status`.
+2. **Never edit the store by hand**: not `vendor.git` and its refs, not `addon.json`, not the migration files. `set`
+   changes every header field, including adding and removing `Copy` and `Notes` lines (`copy-=`, `note-=`).
 3. **Never delete or rewrite another source's migration.** Add your own, or `set ... status=disabled|dropped` with a
    `note=` saying why, after the person agrees.
 4. **Ask first** before anything a person would want to know about:

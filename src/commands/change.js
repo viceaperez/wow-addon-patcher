@@ -110,8 +110,8 @@ const add = {
 };
 
 const set = {
-  name: "set", usage: "set <project> <migration> key=value... (status=active|disabled|upstreamed|dropped, upstream=, note=, title=)",
-  summary: "change a migration's header (then deploy if the status changed)",
+  name: "set", usage: "set <project> <migration> key=value... (status=active|disabled|upstreamed|dropped, upstream=, title=, note=, copy=; note-=, copy-= remove a line)",
+  summary: "change a migration's header (then deploy if the status or the copies changed)",
   run(ctx, [name, id, ...pairs]) {
     ctx.each(ctx.store.pick([name]), p => {
       let m = p.migrations.find(id);
@@ -119,10 +119,11 @@ const set = {
       for (const kv of pairs) {
         const [k, v] = kv.split(/=(.*)/s);
         if (v === undefined) throw new Error(`expected key=value, got "${kv}"`);
-        m = m.withChanges({ [k]: v }); // one at a time, so repeated note= / copy= all add up
+        // One at a time, in order: repeated note= / copy= add up, and "copy-=old copy=new" replaces a line.
+        m = k.endsWith("-") ? m.without(k.slice(0, -1), v) : m.withChanges({ [k]: v });
       }
       m.save();
-      ctx.report(p.key, `${m.id} updated; deploy ${p.key} if the status changed`);
+      ctx.report(p.key, `${m.id} updated; deploy ${p.key} if the status or the copies changed`);
     });
   },
 };
