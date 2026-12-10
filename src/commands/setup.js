@@ -1,10 +1,23 @@
 "use strict";
 // Setting up and checking a setup: init, doctor.
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
 const { CONFIG_FILE } = require("../config");
 const { DEFAULT_MANIFEST } = require("../sources/curseforge");
 const { findClients, tocSuffixStats, guessTocSuffixes } = require("../discover");
 const { runChecks } = require("../doctor");
+
+// What a git repo of the store leaves out: scratch checkouts (worktrees of each vendor.git) and run locks.
+const STORE_GITIGNORE = "# wow-addon-patcher: scratch checkouts and locks aren't part of a backup\nwork/\nwork-*/\nwork.json\nwork-*.json\nvendor.git/worktrees/\n.lock\n";
+
+// Makes the store a git repo for backups (commit and push it to a private remote yourself). Leaves an existing repo be.
+function initStoreRepo(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const ignore = path.join(dir, ".gitignore");
+  if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, STORE_GITIGNORE);
+  if (fs.existsSync(path.join(dir, ".git"))) return `${dir} is already a git repo (.gitignore checked)`;
+  execFileSync("git", ["init", "-q", dir]);
+  return `${dir} is now a git repo: commit it and push it to a PRIVATE remote for a backup (it holds the addons' code)`;
+}
 
 const describe = c => `${c.name} (${c.addons}; ${c.addonCount} addons${c.curseforge !== undefined ? ", CurseForge app" : ""})`;
 
@@ -29,7 +42,7 @@ function pickClient(clients, opts) {
 }
 
 const init = {
-  name: "init", createsConfig: true, usage: "init [--client <_name_> | --addons <AddOns folder>] [--root <WoW folder>] [--store <dir>] [--force]",
+  name: "init", createsConfig: true, usage: "init [--client <_name_> | --addons <AddOns folder>] [--root <WoW folder>] [--store <dir>] [--store-git] [--force]",
   summary: "find your WoW client and write wow-addon-patcher.json for it (then run doctor)",
   run(ctx, args, opts) {
     const file = ctx.config.requested || path.join(ctx.config.cwd, CONFIG_FILE);
@@ -52,6 +65,7 @@ const init = {
     ctx.report("tocSuffixes", guess.suffixes.length ? `${JSON.stringify(guess.suffixes)}: ${guess.reason}`
       : `none set (${guess.reason}); installed suffixes: ${seen}. Put yours in "tocSuffixes", most specific first`);
     ctx.report("vendor source", client.curseforge !== undefined ? `CurseForge app (${client.curseforge} addons)` : "none: this client isn't managed by the CurseForge app");
+    if (opts["store-git"]) ctx.report("store", initStoreRepo(path.resolve(path.dirname(file), store)));
     ctx.report("next", "wow-addon-patcher doctor, then: addons, adopt <Folder>");
   },
 };

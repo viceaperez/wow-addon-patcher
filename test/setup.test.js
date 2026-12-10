@@ -87,7 +87,7 @@ test("doctor: reports what works and what doesn't, exit 1 only on errors", t => 
   ok(f.run("adopt", "Foo"));
   let r = ok(f.run("doctor"), /doctor +0 errors/);
   for (const re of [/node +ok: /, /git +ok: git version/, /config +ok: /, /addons +ok: /, /tocSuffixes +ok: _Vanilla \(1 addons\)/,
-    /vendor source +ok: CurseForge app: 1 addons/, /store +ok: .*\(1 projects\)/, /Foo +ok: built/]) assert.match(r.out, re);
+    /vendor source +ok: CurseForge app: 1 addons/, /store +ok: .*\(1 projects; /, /Foo +ok: built/]) assert.match(r.out, re);
 
   // Warnings: a project needing a deploy, uncaptured edits, a stale lock, a suffix no addon ships.
   ok(f.run("edit", "Foo"));
@@ -106,4 +106,23 @@ test("doctor: reports what works and what doesn't, exit 1 only on errors", t => 
   fs.writeFileSync(f.config, JSON.stringify({ ...cfg, addons: "gone" }));
   r = fails(f.run("doctor"), /addons +ERROR: not found/);
   assert.match(r.out, /doctor +1 errors/);
+});
+
+test("init --store-git: the store becomes a git repo that leaves out scratch checkouts and locks; doctor says so", t => {
+  const { execFileSync } = require("child_process");
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  ok(f.run("adopt", "Foo"));
+  ok(f.run("doctor"), /store +ok: .*not in a git repo: no backup/);
+  ok(f.run("edit", "Foo"));
+  fs.writeFileSync(path.join(f.store, "Foo", ".lock"), JSON.stringify({ pid: 999999, time: 0 }));
+  let r = ok(f.run("init", "--addons", f.addons, "--store", "store", "--store-git", "--config", "other.json"));
+  assert.match(r.out, /store +.* is now a git repo: commit it and push it to a PRIVATE remote/);
+  const files = execFileSync("git", ["-C", f.store, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8" });
+  assert.match(files, /Foo\/addon\.json/);
+  assert.match(files, /Foo\/vendor\.git\/HEAD/);
+  assert.doesNotMatch(files, /work-session-A|\.lock/, "scratch checkouts and locks are left out");
+  ok(f.run("doctor"), /store +ok: .*in a git repo\)/);
+  r = ok(f.run("init", "--addons", f.addons, "--store", "store", "--store-git", "--config", "third.json"));
+  assert.match(r.out, /already a git repo/);
 });

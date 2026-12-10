@@ -67,7 +67,14 @@ function checkStore(ctx) {
   if (!fs.existsSync(dir)) return [ok("store", `${dir} (created on first adopt)`)];
   const probe = path.join(dir, `.doctor-${process.pid}`);
   try { fs.writeFileSync(probe, ""); fs.rmSync(probe); } catch { return [error("store", `${dir} is not writable`)]; }
-  return [ok("store", `${dir} (${ctx.store.list().length} projects)`)];
+  let git = "not in a git repo: no backup (see the wiki's Setup page)";
+  try {
+    execFileSync("git", ["-C", dir, "rev-parse", "--is-inside-work-tree"], { stdio: "pipe" });
+    let ignored = false;
+    try { execFileSync("git", ["-C", dir, "check-ignore", "-q", "."], { stdio: "pipe" }); ignored = true; } catch { /* not ignored */ }
+    git = ignored ? "inside a git repo that ignores it: no backup" : "in a git repo";
+  } catch { /* not a repo */ }
+  return [ok("store", `${dir} (${ctx.store.list().length} projects; ${git})`)];
 }
 
 // One project: its repo, migration files, lock, uncaptured edits, last build and state in the game.
