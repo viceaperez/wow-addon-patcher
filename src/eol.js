@@ -60,4 +60,38 @@ function adaptDiff(diff, eolFor, { strip = 1, directory = "" } = {}) {
   return { diff: Buffer.from(lines.join("\n"), "latin1"), converted: [...converted] };
 }
 
-module.exports = { eolOf, adaptDiff };
+// <buf> with every line break written as <eol> ("crlf" | "lf").
+function toEol(buf, eol) {
+  const s = buf.toString("latin1").replace(/\r\n/g, "\n");
+  return Buffer.from(eol === "crlf" ? s.replace(/\n/g, "\r\n") : s, "latin1");
+}
+const isBinary = buf => buf.includes(0);
+
+// Files in a patch whose changes are mostly line endings rewritten (a whole file saved with other line breaks):
+// [{ file, lines }]. A file counts when at least <min> lines are added and most of them, line breaks aside, are lines
+// the same patch removes.
+function lineEndingChurn(patch, { min = 10, share = 0.8 } = {}) {
+  const out = [];
+  const flush = cur => {
+    if (!cur || cur.added.length < min) return;
+    let same = 0;
+    for (const a of cur.added) {
+      const n = cur.removed.get(a) || 0;
+      if (n) { same++; cur.removed.set(a, n - 1); }
+    }
+    if (same / cur.added.length >= share) out.push({ file: cur.file, lines: same });
+  };
+  let cur = null;
+  for (const l of patch.toString("latin1").split("\n")) {
+    const d = /^diff --git a\/(.+?) b\//.exec(l);
+    if (d) { flush(cur); cur = { file: d[1], added: [], removed: new Map() }; continue; }
+    if (!cur || l.startsWith("+++ ") || l.startsWith("--- ")) continue;
+    const text = l.slice(1).replace(/\r$/, "");
+    if (l[0] === "+") cur.added.push(text);
+    else if (l[0] === "-") cur.removed.set(text, (cur.removed.get(text) || 0) + 1);
+  }
+  flush(cur);
+  return out;
+}
+
+module.exports = { eolOf, adaptDiff, toEol, isBinary, lineEndingChurn };

@@ -51,6 +51,7 @@ const HELP = {
     "--title <text>       one line: what and why (required for a new migration)",
     "--source <who>       who is making the change (or WAP_SOURCE)",
     "--from-game          take the edits from the game folder instead of your checkout (the quick loop)",
+    "--keep-eol           record line breaks as saved (by default each file keeps its own CRLF/LF)",
     "--origin, --upstream, --note (repeatable), --copy \"src -> dst\" (repeatable), --slug   header fields",
     "If another migration landed meanwhile, the edit is carried onto it; only a real clash is refused.",
   ] },

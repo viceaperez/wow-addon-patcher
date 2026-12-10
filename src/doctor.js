@@ -7,6 +7,7 @@ const { STATES } = require("./game");
 const { LINK_STATES } = require("./links");
 const { EMBED_STATES } = require("./embeds");
 const { tocSuffixStats } = require("./discover");
+const { lineEndingChurn } = require("./eol");
 
 const MIN_NODE = 20, MIN_GIT = [2, 25];
 const ok = (name, msg) => ({ name, level: "ok", msg });
@@ -82,7 +83,10 @@ function checkProject(ctx, p) {
   const out = [];
   if (!p.git.rev("refs/heads/vendor")) return [error(p.key, "vendor.git has no vendor branch: the project is damaged")];
   for (const name of p.migrations.names()) {
-    try { Migration.read(path.join(p.migrations.dir, name)); } catch (e) { out.push(error(p.key, `migration ${name} can't be read: ${e.message}`)); }
+    let m;
+    try { m = Migration.read(path.join(p.migrations.dir, name)); } catch (e) { out.push(error(p.key, `migration ${name} can't be read: ${e.message}`)); continue; }
+    if (m.active) for (const c of lineEndingChurn(m.body))
+      out.push(warn(p.key, `${m.id} rewrites ${c.lines} lines of ${c.file} that differ only in line breaks (whole-file line-ending change?)`));
   }
   const lockFile = path.join(p.dir, ".lock");
   if (fs.existsSync(lockFile)) {

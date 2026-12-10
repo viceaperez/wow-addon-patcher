@@ -740,3 +740,38 @@ test("adopt --stock-zip: an install already patched by hand gets its stock files
   fails(g.run("adopt", "Foo", "--stock-zip", path.join(g.root, "evil.zip")), /unsafe path/);
   ok(g.run("adopt", "Foo"), /adopted/);
 });
+
+test("line endings: a CRLF file saved as LF (sed -i, an editor) still makes a one-line migration", t => {
+  const f = setup(t);
+  // What sed -i under Git Bash does: the whole file comes back LF, plus the one intended change.
+  const saveAsLf = (file, n, text) => {
+    const lines = fs.readFileSync(file, "utf8").split("\r\n");
+    lines[n - 1] = text;
+    fs.writeFileSync(file, lines.join("\n"));
+  };
+  ok(f.run("edit", "Foo"));
+  saveAsLf(f.work("Foo/Core.lua"), 5, "local core5 = 'via sed'");
+  let r = ok(f.run("capture", "Foo", "--title", "Via sed"));
+  assert.match(r.out, /kept the files' line endings \(the edit had changed them\): Foo\/Core\.lua/);
+  assert.doesNotMatch(r.out, /WARN/);
+  let show = ok(f.run("show", "Foo", "via-sed")).out;
+  assert.equal((show.match(/^[-+](?![-+])/gm) || []).length, 2, "one line removed, one added");
+  ok(f.run("deploy", "Foo"));
+  assert.match(f.read("Foo/Core.lua"), /local core5 = 'via sed'\r\nlocal core6/, "CRLF kept in the game");
+
+  // The quick loop: an editor saved the game's file as LF. The game gets its CRLF back, and is "built".
+  saveAsLf(f.path("Foo/UI.lua"), 3, "local ui3 = 'editor'");
+  r = ok(f.run("capture", "Foo", "--from-game", "--title", "Editor in game"), /kept the files' line endings .*Foo\/UI\.lua/);
+  assert.match(r.out, /the game already has it/);
+  assert.match(f.read("Foo/UI.lua"), /local ui3 = 'editor'\r\n/);
+  ok(f.run("status", "Foo"), /Foo +built \|/);
+
+  // --keep-eol records the line-ending change on purpose; the safety net warns, and doctor too.
+  ok(f.run("edit", "Foo"));
+  saveAsLf(f.work("Foo_Data/Data.lua"), 2, "local data2 = 'lf on purpose'");
+  r = ok(f.run("capture", "Foo", "--title", "LF on purpose", "--keep-eol"));
+  assert.match(r.out, /WARN: \S+lf-on-purpose rewrites \d+ lines of Foo_Data\/Data\.lua that differ only in line breaks/);
+  ok(f.run("doctor"), /Foo +WARN: \S+lf-on-purpose rewrites \d+ lines of Foo_Data\/Data\.lua/);
+  ok(f.run("set", "Foo", "lf-on-purpose", "status=dropped"));
+  assert.doesNotMatch(f.run("doctor").out, /lf-on-purpose/, "only active migrations are checked");
+});
