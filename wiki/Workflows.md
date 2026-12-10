@@ -1,0 +1,77 @@
+### Start managing an addon (`adopt`)
+```
+wow-addon-patcher adopt Questie
+```
+This snapshots the installed folders as the vendor version. **The installed copy must be stock**: if you already
+hand-patched it, the patch would be swallowed into "stock". In that case:
+- Restore the stock files first (reinstall, or copy them from a backup or the release zip), `adopt`, then put your
+  edited files back and `capture --from-game`. Your patch becomes the first migration.
+- Or, if your patches already live in git: `adopt Questie --repo <repo> --stock <ref> [--patched <ref> --source me]`.
+  The main folder's stock files come from `--stock`, and each commit up to `--patched` becomes a migration. The other
+  folders of the package are taken from the game as installed.
+
+`--key <name>` gives the project another name; `--doc <path>` points it at its own notes file.
+
+### Change an addon (edit, capture, deploy)
+```
+wow-addon-patcher edit Questie            # <store>/Questie/work/ = the current build
+# ... edit files under <store>/Questie/work/Questie/... ...
+wow-addon-patcher capture Questie --title "Don't error on a nil quest id" --source me
+wow-addon-patcher show Questie <id>       # check the patch holds only the lines you meant
+wow-addon-patcher deploy Questie
+```
+- `--title` is one line: what and why. `--source` says who made the change (a person, a tool, a chat). Set
+  `WAP_SOURCE` to skip typing it.
+- Optional headers: `--origin` (where it was developed, e.g. a fork branch), `--upstream` (PR or issue URL),
+  `--note` (repeatable), `--copy "src -> dst"` (repeatable, see below), `--slug` (file name part).
+- If another migration landed while you were editing, `capture` carries your edit onto the new build (3-way merge)
+  and says so. It refuses only on a real clash. Then start again from the current build: `edit`, redo, `capture`.
+- `edit` refuses while `work/` holds edits that were never captured. Capture them, or discard them with
+  `git -C <store>/<project>/work reset -q --hard` and `git -C <store>/<project>/work clean -fd`.
+
+### The quick loop (edit in the game)
+Edit the file straight in the game folder, `/reload`, test, and when it works:
+```
+wow-addon-patcher capture Questie --from-game --title "..." --source me
+```
+Capture **right away**. Until then the project is "changed in game", and every `deploy` of it (yours or anyone
+else's) is refused so your edit isn't lost.
+
+### A fix from a fork (`add`)
+If you develop the fix in a git fork of the addon (best when you also send it upstream):
+```
+git -C <fork> -c core.autocrlf=false diff upstream/main my-fix > my-fix.diff
+wow-addon-patcher add Questie my-fix.diff --directory Questie --title "..." --source me --upstream <PR url>
+wow-addon-patcher deploy Questie
+```
+- `--directory` is the AddOns path the diff's paths are relative to (usually the addon folder); `-p N` strips path
+  components like `git apply -p`.
+- Line endings are matched to the addon's files. A fork with `core.autocrlf=true` produces LF diffs, while most
+  addons ship CRLF. `--keep-eol` turns the matching off.
+- The diff must apply to the *current build*. If it touches lines another migration changed, rebase the fork branch on
+  a tree that has that change, or capture it with `edit` instead.
+
+### Switch a migration off, or retire it (`set`)
+```
+wow-addon-patcher set Questie <id> status=disabled     # off for now, may come back
+wow-addon-patcher set Questie <id> status=upstreamed   # the author shipped it
+wow-addon-patcher set Questie <id> status=dropped      # abandoned or superseded
+wow-addon-patcher deploy Questie                       # status changes take effect on deploy
+```
+Also `upstream=<url>`, `note=<text>` (adds a note), `title=<text>`, `copy=<src -> dst>` (adds a copy line). Never
+delete a migration file of someone else's: drop it, so the history stays.
+
+`<id>` can be the full file name without `.patch`, or any unique part of it (the slug or the timestamp).
+
+### Copy files in with a migration (`# Copy:`)
+Some patches need a file the addon doesn't ship, such as a library. `--copy "src -> dst"` on `capture` (or
+`set ... copy=`) adds a header line, and `deploy` copies `src` to AddOns/`dst`. Copies are never part of the patch or
+the vendor snapshot, and `revert` or a disabled migration removes them (plus any folders left empty).
+- `src` is a path relative to the config's `root`, or `<repo>:<path>` / `<repo>@<ref>:<path>` for a repo in the config's
+  `repos`. Repo sources come from the commit, never the working tree, and `status` shows which ref they hold. Prefer
+  them for anything you develop, so the game never runs half-finished work.
+
+### Undo
+- `revert <project>`: stock files back, copies removed. The migrations are kept; `deploy` puts them back.
+- `deploy --force <project>`: overwrite hand edits in the game with the build.
+- One migration: `set <id> status=disabled`, then `deploy`.
