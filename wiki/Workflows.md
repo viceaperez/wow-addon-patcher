@@ -4,8 +4,15 @@ wow-addon-patcher adopt Questie
 ```
 This snapshots the installed folders as the vendor version. **The installed copy must be stock**: if you already
 hand-patched it, the patch would be swallowed into "stock". In that case:
-- Restore the stock files first (reinstall, or copy them from a backup or the release zip), `adopt`, then put your
-  edited files back and `capture --from-game`. Your patch becomes the first migration.
+- Easiest: get the release zip of the version you have installed (the addon's download page lists every file), then
+  ```
+  wow-addon-patcher adopt Questie --stock-zip Questie-12.18.0.zip
+  wow-addon-patcher capture Questie --from-game --title "My old hand patch" --source me
+  ```
+  The stock files come from the zip, byte for byte. `adopt` then says the game differs from them, and `capture
+  --from-game` turns your edits into the first migration.
+- Or restore the stock files first (reinstall, or copy them from a backup), `adopt`, then put your edited files back
+  and `capture --from-game`.
 - Or, if your patches already live in git: `adopt Questie --repo <repo> --stock <ref> [--patched <ref> --source me]`.
   The main folder's stock files come from `--stock`, and each commit up to `--patched` becomes a migration. The other
   folders of the package are taken from the game as installed.

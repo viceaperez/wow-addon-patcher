@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8 (2026-12-10)
+- `adopt <Folder> --stock-zip <release.zip>`: take the stock files from the addon's release zip, so an install already
+  patched by hand can be adopted, then `capture --from-game` turns those edits into a migration. Zips are read without
+  dependencies (stored and deflated entries; unsafe paths refused).
+
 ## v1.7 (2026-12-10)
 - `help <command>` (or `<command> --help`): what the command does in depth, its options, and the wiki page about it.
 - Wiki: a Getting started walkthrough and a FAQ.

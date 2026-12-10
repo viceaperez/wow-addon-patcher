@@ -179,7 +179,7 @@ These come from real multi-agent use:
 - **Copying a library from a working tree.** Copy lines pointing at a repo's working tree shipped whatever branch was
   checked out, including unfinished work. Use `<repo>:<path>` sources and embeds.
 - **Adopting an already-patched install.** The patch became part of "stock" and vanished from the migration list.
-  Restore the stock files first, then adopt and capture the patch.
+  Use `adopt <Folder> --stock-zip <release zip>` (or restore the stock files first), then `capture --from-game`.
 - **Leaving a quick-loop edit uncaptured.** The project stayed "changed in game", and every deploy of it was refused
   until the edit was captured.
 - **Marking `upstreamed` on trust.** The author's version of a fix can differ: it covers the bug but not an edge case,

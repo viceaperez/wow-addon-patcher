@@ -20,6 +20,7 @@ with Node 20 and 22. On Windows the tests use real junctions.
 | `src/patching.js`, `src/work.js` | capturing edits from `work/` or the game; the scratch worktree |
 | `src/game.js` | the AddOns folder: its state, deploy, revert, copies |
 | `src/vendor.js`, `src/toc.js`, `src/sources/` | stock snapshots; reading installed versions; vendor sources (CurseForge app, none) |
+| `src/zip.js` | reading release zips (`adopt --stock-zip`) |
 | `src/eol.js` | matching a diff's line endings to the addon's files |
 | `src/links.js` | linked folders |
 | `src/repos.js`, `src/embeds.js` | repos at a ref; embedded copies |
