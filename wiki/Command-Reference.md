@@ -13,7 +13,7 @@ command applies to all projects.
 | `addons` | installed addons the vendor source knows, and which project manages each |
 | `adopt <Folder> [--key k] [--doc d] [--repo r --stock ref [--patched ref --source s] \| --stock-zip <release.zip>]` | start managing an installed addon; stock from the game, a git ref, or the release zip |
 | `edit <project>` | build, then your scratch checkout (`work-<session>/`, or `work/` without a session id) = the build |
-| `capture <project> --title t --source s [--from-game] [--origin o] [--upstream u] [--copy "src -> dst"]... [--note n]... [--slug s]` | `work/` (or the game, with `--from-game`) → a new migration; after `fix`, rewrites that migration |
+| `capture <project> --title t --source s [--from-game] [--keep-eol] [--origin o] [--upstream u] [--copy "src -> dst"]... [--note n]... [--slug s]` | `work/` (or the game, with `--from-game`) → a new migration; after `fix`, rewrites that migration |
 | `add <project> <diff> --title t --source s [--directory d] [-p N] [--keep-eol] [--origin o] [--upstream u]` | a diff made elsewhere → a migration |
 | `fix <project> <migration>` | prepare your scratch checkout to repair a migration that no longer applies |
 | `discard <project> [--force]` | remove your scratch checkout; `--force` also throws away edits not captured yet |

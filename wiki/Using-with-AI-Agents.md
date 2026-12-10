@@ -41,8 +41,9 @@ step.
    - deploying while the game is running. Harmless, but the person must `/reload` to see it, so say so.
 5. **One change, one migration**, with a title that says what and why. Don't bundle unrelated fixes. Small
    migrations survive addon updates; big ones conflict.
-6. **Keep line endings.** Edit with tools that keep a file's existing CRLF/LF. Never `sed -i` an addon file under
-   Git Bash on Windows: it silently rewrites CRLF as LF, even when the pattern doesn't match.
+6. **Line endings are handled for you, but check.** `capture` gives each edited file back its own CRLF/LF, even when
+   a tool rewrote them (`sed -i` under Git Bash turns CRLF into LF), and `capture`, `add` and `doctor` warn about a
+   migration that still rewrites line breaks. Treat that warning as a reason to look before deploying.
 7. **Nothing from the store goes public.** Patches contain other authors' code.
 
 ## The protocol
@@ -173,7 +174,8 @@ Adopt the installed release. Then, per test build:
 ## Mistakes agents have made
 These come from real multi-agent use:
 - **Whole-file patches from line-ending rewrites.** `sed -i` under Git Bash turned a CRLF file into LF, and the
-  capture became a whole-file diff. It had to be dropped and captured again. Check every capture with `show`.
+  capture became a whole-file diff. It had to be dropped and captured again. Since v1.10 `capture` restores the
+  line endings itself, and `doctor` flags any active migration that rewrites them.
 - **LF diffs from a fork onto CRLF addons.** A repo with `core.autocrlf=true` gave LF diffs. `add` now matches line
   endings itself, but `capture` takes files exactly as they are.
 - **Copying a library from a working tree.** Copy lines pointing at a repo's working tree shipped whatever branch was
@@ -202,7 +204,7 @@ angle brackets:
   Quick loop: edit in the game folder, `/reload`, then `capture --from-game` right away.
 - After addon updates: `sync`; `FAILED` → `fix`, resolve, `capture`, `deploy`; `ALREADY IN VENDOR` → verify, then
   `set <id> status=upstreamed`.
-- Never edit the store by hand, never delete another source's migration, never `sed -i` addon files. Ask before
+- Never edit the store by hand, never delete another source's migration, heed line-ending warnings. Ask before
   `deploy --force`, `revert`, `embed --force`, or adopting an addon.
 - Log every capture, deploy and sync in `<notes path>/<Addon>.md`.
 ```

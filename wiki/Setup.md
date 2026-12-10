@@ -50,7 +50,7 @@ summary. It exits with 1 only when there's an error. It never changes anything.
 | `tocSuffixes` | | none set, or no installed addon ships one of them (lists the suffixes that are installed) |
 | vendor source | | CurseForge app file not found, or it knows no addons in this folder |
 | store | not writable | |
-| each project | damaged repo, unreadable migration, state in the game unreadable | not `built`, edits not captured in any session's checkout, a lock (in use or stale), failing migrations in the last build |
+| each project | damaged repo, unreadable migration, state in the game unreadable | not `built`, edits not captured in any session's checkout, a lock (in use or stale), failing migrations in the last build, an active migration that mostly rewrites line breaks |
 | links, repos, embeds | link target missing, repo or ref not found | link or embed not in its expected state |
 
 Run it after setting up, after an addon update, and whenever something looks wrong. In a script or CI job, treat

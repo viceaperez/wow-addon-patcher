@@ -3,9 +3,16 @@
 const fs = require("fs"), os = require("os"), path = require("path");
 const { build } = require("../builder");
 const { WorkArea } = require("../work");
-const { carryOnto, record } = require("../patching");
-const { adaptDiff, eolOf } = require("../eol");
+const { carryOnto, record, keepLineEndings } = require("../patching");
+const { adaptDiff, eolOf, lineEndingChurn } = require("../eol");
 const { newHeader, logReminder } = require("./shared");
+
+// Warns when a migration mostly rewrites line endings (the safety net behind keepLineEndings and add's matching).
+function warnChurn(ctx, p, m) {
+  for (const c of lineEndingChurn(m.body))
+    ctx.report(p.key, `WARN: ${m.id} rewrites ${c.lines} lines of ${c.file} that differ only in line breaks: if that isn't intended, ` +
+      `set ${p.key} ${m.id} status=dropped, restore the file's line endings, and capture again`);
+}
 
 const edit = {
   name: "edit", usage: "edit <project>", summary: "work/ = the current build, to write a new migration in",
@@ -40,7 +47,7 @@ const fix = {
 };
 
 const capture = {
-  name: "capture", usage: "capture <project> --title <text> --source <who> [--from-game] [--slug s] [--origin o] [--upstream url] [--copy 'src -> dst'] [--note n]",
+  name: "capture", usage: "capture <project> --title <text> --source <who> [--from-game] [--keep-eol] [--slug s] [--origin o] [--upstream url] [--copy 'src -> dst'] [--note n]",
   summary: "turn edits (in work/, or in the game with --from-game) into a migration",
   run(ctx, [name], opts) {
     ctx.each(ctx.store.pick([name]), p => {
@@ -61,6 +68,9 @@ const capture = {
         tree = work.tree();
         base = p.git.tree(info.base);
       }
+      let eolFixed = [];
+      if (!opts["keep-eol"]) ({ tree, fixed: eolFixed } = keepLineEndings(p, base, tree));
+      if (eolFixed.length) ctx.report(p.key, `kept the files' line endings (the edit had changed them): ${eolFixed.join(", ")}`);
       const current = p.git.tree("refs/heads/build");
       if (!info.replacing && base !== current) {
         tree = carryOnto(p, base, tree, current);
@@ -70,7 +80,10 @@ const capture = {
       const header = info.replacing ? { Title: opts.title } : newHeader(ctx, opts);
       const note = info.replacing ? `${new Date().toISOString().slice(0, 10)}: refreshed onto vendor ${p.meta.vendor.version} by ${ctx.author(opts)}` : undefined;
       const r = record(p, { base, tree, replacing: info.replacing, header, slug: opts.slug, note });
+      warnChurn(ctx, p, r.migration);
       let next = `deploy ${p.key} to put it in the game`;
+      // The game still holds the files with the changed line breaks: write them back as recorded.
+      if (fromGame && eolFixed.length) ctx.game.writeFrom(p, tree, eolFixed);
       if (fromGame) next = ctx.game.markDeployed(p, `game after capturing ${r.migration.id}`)
         ? "the game already has it" : `the game has it, but not other migrations built since the last deploy: deploy ${p.key}`;
       else work.prepare(p.git.rev("refs/heads/build"), { session: ctx.config.session, discard: true });
@@ -104,6 +117,7 @@ const add = {
       try { tree = p.git.applyOnto(base, diff, { cwd: p.dir, directory: opts.directory, strip: opts.p }); }
       catch (e) { throw new Error(`the diff doesn't apply on the current build: ${e.message}`); }
       const r = record(p, { base, tree, header, slug: opts.slug });
+      warnChurn(ctx, p, r.migration);
       ctx.report(p.key, `${r.migration.id}: ${r.outcome}; deploy ${p.key} to put it in the game${logReminder(ctx, p)}`);
     });
   },

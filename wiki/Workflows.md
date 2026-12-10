@@ -32,6 +32,10 @@ wow-addon-patcher deploy Questie
   `WAP_SOURCE` to skip typing it.
 - Optional headers: `--origin` (where it was developed, e.g. a fork branch), `--upstream` (PR or issue URL),
   `--note` (repeatable), `--copy "src -> dst"` (repeatable, see below), `--slug` (file name part).
+- **Line endings**: a file that was all CRLF (or all LF) keeps them, even if your editor or a tool saved it otherwise;
+  `capture` says which files it fixed (and with `--from-game` writes them back to the game). Files that were
+  already mixed are left as they are. `--keep-eol` records the edit exactly as saved. If a migration still rewrites
+  many lines that differ only in line breaks, `capture` (and `add`, and `doctor` for every active migration) warns.
 - If another migration landed while you were editing, `capture` carries your edit onto the new build (3-way merge)
   and says so. It refuses only on a real clash. Then start again from the current build: `edit`, redo, `capture`.
 - **Where you edit**: each session has its own scratch checkout, `<store>/<project>/work-<session>/`, where the session

@@ -127,3 +127,17 @@ test("help: every command has details and a wiki page; help <command>, <command>
   assert.match(r.out, /no command "nope"/);
   assert.match(run("help").out, /help <command> for details/);
 });
+
+test("eol: toEol and lineEndingChurn", () => {
+  const { toEol, lineEndingChurn } = require("../src/eol");
+  assert.equal(toEol(Buffer.from("a\nb\r\nc\n"), "crlf").toString(), "a\r\nb\r\nc\r\n");
+  assert.equal(toEol(Buffer.from("a\r\nb\nc\r\n"), "lf").toString(), "a\nb\nc\n");
+  const body = n => Array.from({ length: n }, (_, i) => `l${i}`);
+  const churn = ["diff --git a/F/x.lua b/F/x.lua", "--- a/F/x.lua", "+++ b/F/x.lua", "@@ -1,12 +1,12 @@",
+    ...body(12).map(l => `-${l}\r`), ...body(12).map(l => `+${l}`)].join("\n");
+  assert.deepEqual(lineEndingChurn(Buffer.from(churn)), [{ file: "F/x.lua", lines: 12 }]);
+  const real = ["diff --git a/F/y.lua b/F/y.lua", "--- a/F/y.lua", "+++ b/F/y.lua", "@@ -1,12 +1,12 @@",
+    ...body(12).map(l => `-${l}`), ...body(12).map(l => `+${l}x`)].join("\n");
+  assert.deepEqual(lineEndingChurn(Buffer.from(real)), [], "real changes are not churn");
+  assert.deepEqual(lineEndingChurn(Buffer.from(churn.split("\n").slice(0, 8).join("\n"))), [], "small diffs are ignored");
+});

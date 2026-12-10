@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.10 (2026-12-10)
+- Fix: an edit saved with other line breaks (Git Bash `sed -i` and some editors write CRLF files as LF) was captured
+  as a whole-file rewrite. `capture` now gives each edited file that was all CRLF or all LF its line endings back and
+  says which (with `--from-game` it also writes them back to the game); mixed, new and binary files are left alone.
+  `--keep-eol` records the edit as saved.
+- `capture`, `add` and `doctor` (every active migration) warn about migrations that mostly rewrite line breaks.
+
 ## v1.9 (2026-12-10)
 - `init --store-git`: make the store a git repo for backups, with a `.gitignore` that leaves out scratch checkouts,
   their state files and locks. `doctor` says whether the store is in a git repo (or in one that ignores it).

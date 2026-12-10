@@ -1,6 +1,7 @@
 - Run `status` first and last.
 - `show` every migration you capture before deploying it. It should hold only the lines you meant to change.
-- Keep the line endings files already have. Don't let a tool rewrite them.
+- Don't fight line endings: `capture` keeps each file's own CRLF/LF even if your editor changed them. Do read any
+  line-ending warning before deploying.
 - One migration per change, with a title that says what and why. Several small migrations survive updates better
   than one big one.
 - Fixes worth sending upstream: develop them in a fork branch, `add` them with `--upstream`, and mark them
