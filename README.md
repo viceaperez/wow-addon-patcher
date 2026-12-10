@@ -21,6 +21,10 @@ also tells you when the addon's author has shipped your fix.
 
 Requires Node.js 20+ and git. No dependencies.
 
+**Guides:** [docs/cli.md](docs/cli.md) (using it by hand: concepts, `status` states, workflows, updates, troubleshooting)
+and [docs/agents.md](docs/agents.md) (driving it from AI agents or scripts: ground rules, a step-by-step protocol,
+reading results, working alongside other agents, and a block to paste into your agent instructions).
+
 ## Setup
 ```
 git clone https://github.com/viceaperez/wow-addon-patcher
