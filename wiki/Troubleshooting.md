@@ -5,7 +5,8 @@ Start with `wow-addon-patcher doctor`: it checks the setup, every project, the l
 | `<project> is locked by another run (pid …)` | another command is writing that project (locks expire after 15 min or when that process is gone) | wait and run again |
 | `… is "changed in game …": not deploying` | files in the game differ from every known build | `capture --from-game` to keep them, `deploy --force` to drop them |
 | `no changes to capture` | `work/` (or the game) equals the build | nothing to do, or you edited the wrong folder (paths are AddOns-relative: `work/<Folder>/...`) |
-| `has edits not captured yet` | a previous edit was never captured | capture it, or discard it (see above) |
+| `has edits not captured yet` | a previous edit in your checkout was never captured | capture it, or `discard <project> --force` |
+| `no work checkout: run edit … first` | `capture` without `--from-game` in a session that never ran `edit` (each session has its own checkout) | `edit` first, or capture from the session that made the edit |
 | `this edit conflicts with a migration added since it started` | someone changed the same lines meanwhile | `edit` again from the current build and redo it |
 | `the diff doesn't apply on the current build` | `add` with a diff made against other files | rebase the branch, check `--directory` / `-p`, or redo it with `edit` |
 | a captured patch rewrites the whole file | the file's line endings were changed by your editor or a tool (e.g. `sed -i` in Git Bash turns CRLF into LF) | `set <id> status=dropped`, restore the line endings, capture again |

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2 (2026-12-10)
+- Each session edits in its own scratch checkout, `work-<session>/` (session id from `sessionEnv`; `work/` without
+  one), so agents editing the same addon no longer share files. An edit a session started in the shared `work/` before
+  this is still captured by that session.
+- `discard <project> [--force]`: remove your scratch checkout (`--force` also throws away edits not captured yet).
+- `doctor` checks every checkout and names its session.
+
 ## v1.1 (2026-12-10)
 - `--json` on every command: one JSON document (`command`, `ok` = exit code, `results` with `name`, `message`, `level`
   and structured fields: states, migrations and their outcomes, copies, doctor levels) instead of text lines, for

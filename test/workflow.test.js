@@ -246,6 +246,34 @@ test("--json: one document per run, with the same exit code and structured field
   ok(f.run("status"), /^Foo {21}PROBLEMS|^Foo +\S/m);
 });
 
+test("each session edits in its own work folder; discard removes yours only", t => {
+  const f = setup(t);
+  const A = { WAP_SESSION: "session-A", WAP_SOURCE: "agent A" }, B = { WAP_SESSION: "session B/2", WAP_SOURCE: "agent B" };
+  // Two sessions start editing the same addon at the same time.
+  ok(f.run(A, "edit", "Foo"), /edit in .*work-session-A/);
+  ok(f.run(B, "edit", "Foo"), /edit in .*work-session-B-2/);
+  f.editLine("Foo/Core.lua", 2, "local core2 = 'A'", f.work("Foo/Core.lua", "session-A"));
+  f.editLine("Foo/UI.lua", 2, "local ui2 = 'B'", f.work("Foo/UI.lua", "session-B-2"));
+  // Neither sees the other's files.
+  assert.doesNotMatch(fs.readFileSync(f.work("Foo/Core.lua", "session-B-2"), "utf8"), /'A'/);
+  ok(f.run(A, "capture", "Foo", "--title", "A's edit"));
+  ok(f.run(B, "capture", "Foo", "--title", "B's edit"), /edit carried onto it cleanly/);
+  assert.deepEqual(migrations(f), ["a-s-edit.patch", "b-s-edit.patch"]);
+
+  // doctor names the session of a folder with edits not captured.
+  ok(f.run(B, "edit", "Foo"));
+  f.editLine("Foo/UI.lua", 3, "local ui3 = 'pending'", f.work("Foo/UI.lua", "session-B-2"));
+  ok(f.run("doctor"), /work-session-B-2\/ has edits not captured yet \(session session B\/2\)/);
+  // discard: refuses edits not captured yet, removes with --force, and only ever the caller's own folder.
+  fails(f.run(B, "discard", "Foo"), /edits not captured yet: capture them, or discard --force/);
+  ok(f.run(B, "discard", "Foo", "--force"), /removed .*work-session-B-2/);
+  assert.ok(!fs.existsSync(f.work("", "session-B-2")));
+  assert.ok(fs.existsSync(f.work("", "session-A")), "the other session's folder is kept");
+  ok(f.run(B, "discard", "Foo"), /no scratch checkout \(work-session-B-2\)/);
+  // Without a session id, the shared work/ as before.
+  ok(f.run({ WAP_SESSION: "" }, "edit", "Foo"), /edit in .*[\\/]work \(paths/);
+});
+
 test("a new version is detected from the toc even without a file id change", t => {
   const f = setup(t);
   ok(f.run("deploy", "Foo"));
@@ -537,4 +565,18 @@ test("help and unknown commands", t => {
   ok(f.run("help"), /capture <project>/);
   fails(f.run("bogus"));
   fails(f.run("list", "Nope"), /no project "Nope"/);
+});
+
+test("an edit started in the shared work/ before per-session folders is still captured by its session", t => {
+  const f = setup(t);
+  ok(f.run({ WAP_SESSION: "" }, "edit", "Foo"));
+  // What an older version left: work/ prepared by session-A.
+  const st = path.join(f.store, "Foo", "work.json");
+  fs.writeFileSync(st, JSON.stringify({ ...JSON.parse(fs.readFileSync(st, "utf8")), session: "session-A" }));
+  f.editLine("Foo/Core.lua", 2, "local core2 = 'old work'", f.work("Foo/Core.lua", null));
+  ok(f.run("capture", "Foo", "--title", "From the old work folder"));
+  ok(f.run("deploy", "Foo"));
+  assert.match(f.read("Foo/Core.lua"), /'old work'/);
+  // Another session doesn't pick it up.
+  ok(f.run({ WAP_SESSION: "session-C" }, "edit", "Foo"), /work-session-C/);
 });
