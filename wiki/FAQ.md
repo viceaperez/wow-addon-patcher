@@ -15,7 +15,8 @@ It overwrites them in the game, as always. Your migrations are kept in the store
 
 ### Can I share my store, or put it on GitHub?
 Keep it private. The patches and the stock snapshots contain the addons' code, and many addons are "All Rights
-Reserved". A private git repo of the store makes a good backup. To share a fix, send it upstream as a pull request
+Reserved". A private git repo of the store makes a good backup: `init --store-git`, or see
+[Backing up the store](Setup#backing-up-the-store). To share a fix, send it upstream as a pull request
 (develop it in a fork, then [`add`](Workflows#a-fix-from-a-fork-add) it with `--upstream <PR url>`).
 
 ### What if the addon's author ships my fix?

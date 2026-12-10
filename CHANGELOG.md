@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.9 (2026-12-10)
+- `init --store-git`: make the store a git repo for backups, with a `.gitignore` that leaves out scratch checkouts,
+  their state files and locks. `doctor` says whether the store is in a git repo (or in one that ignores it).
+
 ## v1.8 (2026-12-10)
 - `adopt <Folder> --stock-zip <release.zip>`: take the stock files from the addon's release zip, so an install already
   patched by hand can be adopted, then `capture --from-game` turns those edits into a migration. Zips are read without

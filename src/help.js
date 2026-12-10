@@ -10,7 +10,7 @@ const HELP = {
     "--client <_name_>   pick a client when there are several (e.g. _retail_, _classic_era_)",
     "--addons <dir>      set up any Interface/AddOns folder directly",
     "--root <dir>        look for clients under this World of Warcraft folder instead of the usual places",
-    "--store <dir>       where projects are kept (default addon-patches)",
+    "--store <dir>       where projects are kept (default addon-patches);  --store-git  make it a git repo for backups",
     "--config <file>     write this file instead of ./wow-addon-patcher.json;  --force  replace an existing one",
   ] },
   doctor: { page: "Setup#checking-a-setup-doctor", text: [

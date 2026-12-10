@@ -12,8 +12,9 @@ Requirements: Node.js 20+ and git on the PATH. No packages to install.
      empty and shows which suffixes the installed addons ship, so you can pick. The most common suffix is not used as a
      guess, because many addons ship tocs for every client.
    - **vendorSource**: the CurseForge app when it manages that client, else `none`.
-   - `--store <dir>` sets the store (default `addon-patches`), `--config <file>` writes somewhere else, and `--force`
-     replaces an existing config.
+   - `--store <dir>` sets the store (default `addon-patches`), `--store-git` makes it a git repo for backups (see
+     [Backing up the store](#backing-up-the-store)), `--config <file>` writes somewhere else, and `--force` replaces an
+     existing config.
 
    The file is plain JSON; edit it any time. Relative paths in it are relative to the file itself. It's searched for
    upward from the current folder; `--config <file>` or `WAP_CONFIG` point elsewhere. A minimal one:
@@ -54,6 +55,25 @@ summary. It exits with 1 only when there's an error. It never changes anything.
 
 Run it after setting up, after an addon update, and whenever something looks wrong. In a script or CI job, treat
 exit code 1 as "fix the setup first".
+
+## Backing up the store
+The store is the one thing you can't recreate: your migrations, and every stock version you've had. Keep it in a git
+repo pushed to a **private** remote (it holds the addons' code, often "All Rights Reserved"):
+```
+wow-addon-patcher init --store-git ...        # when setting up: makes the store a git repo with the right .gitignore
+```
+For a store that already exists, create `<store>/.gitignore` with the lines below, then `git init` in the store:
+```
+work/
+work-*/
+work.json
+work-*.json
+vendor.git/worktrees/
+.lock
+```
+Then commit and push it now and then (after captures, syncs and adopts). The scratch checkouts and locks are left out:
+they're rebuilt on demand. `doctor`'s store line says whether the store is in a git repo, and warns about one that
+ignores it.
 
 ## Running it
 `node <clone>/bin/wow-addon-patcher.js <command>`, or run `npm link` once in the clone to get a `wow-addon-patcher`
