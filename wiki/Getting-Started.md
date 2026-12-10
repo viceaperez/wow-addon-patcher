@@ -5,16 +5,14 @@ each deploy.
 
 ## 1. Set up
 ```
-git clone https://github.com/viceaperez/wow-addon-patcher
+npm install -g wow-addon-patcher
 cd my-wow-work                                   # any folder: the config and the store will live here
-node ../wow-addon-patcher/bin/wow-addon-patcher.js init
-node ../wow-addon-patcher/bin/wow-addon-patcher.js doctor
+wow-addon-patcher init
+wow-addon-patcher doctor
 ```
 `init` prints which client it picked and why. `doctor` should end with `0 errors`. If init found several clients,
 run it again with `--client <_name_>`. Details: [Setup](Setup).
 
-The rest of this page writes `wow-addon-patcher` for `node ../wow-addon-patcher/bin/wow-addon-patcher.js` (run
-`npm link` in the clone to get that command for real).
 
 ## 2. Pick an addon and adopt it
 ```

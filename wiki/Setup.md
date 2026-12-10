@@ -1,6 +1,7 @@
-Requirements: Node.js 20+ and git on the PATH. No packages to install.
+Requirements: Node.js 20+ and git on the PATH. The package has no dependencies.
 
-1. Clone the repo anywhere.
+1. Install it: `npm install -g wow-addon-patcher` (or prefix each command with `npx`). To run it from source
+   instead: clone https://github.com/viceaperez/wow-addon-patcher and run `npm link` in the clone.
 2. In the folder you'll work from, run `wow-addon-patcher init`. It finds your WoW clients (the ones the CurseForge
    app manages, and the usual install folders; `--root <World of Warcraft folder>` looks elsewhere), picks one, works
    out its toc suffix and writes `wow-addon-patcher.json`:
@@ -76,8 +77,10 @@ they're rebuilt on demand. `doctor`'s store line says whether the store is in a 
 ignores it.
 
 ## Running it
-`node <clone>/bin/wow-addon-patcher.js <command>`, or run `npm link` once in the clone to get a `wow-addon-patcher`
-command. `wow-addon-patcher help` prints the usage of every command.
+`wow-addon-patcher <command>` (installed from npm), `npx wow-addon-patcher <command>`, or
+`node <clone>/bin/wow-addon-patcher.js <command>` from a clone. `wow-addon-patcher help` prints the usage of every
+command, `help <command>` the details of one. Update with `npm install -g wow-addon-patcher@latest`; the release
+notes are on GitHub.
 
 ## Configuration keys
 | Key | |
