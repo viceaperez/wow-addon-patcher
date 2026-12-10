@@ -27,13 +27,10 @@ Requires Node.js 20+ and git. No dependencies.
 ```
 git clone https://github.com/viceaperez/wow-addon-patcher
 ```
-Create `wow-addon-patcher.json` in the folder you'll work from:
-```json
-{
-  "addons": "C:/Program Files (x86)/World of Warcraft/_retail_/Interface/AddOns",
-  "store": "addon-patches",
-  "tocSuffixes": ["_Mainline"]
-}
+In the folder you'll work from:
+```
+node wow-addon-patcher/bin/wow-addon-patcher.js init               # finds your WoW client, writes wow-addon-patcher.json
+node wow-addon-patcher/bin/wow-addon-patcher.js doctor             # checks the setup
 ```
 Then:
 ```

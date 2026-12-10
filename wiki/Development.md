@@ -23,6 +23,8 @@ with Node 20 and 22. On Windows the tests use real junctions.
 | `src/eol.js` | matching a diff's line endings to the addon's files |
 | `src/links.js` | linked folders |
 | `src/repos.js`, `src/embeds.js` | repos at a ref; embedded copies |
+| `src/discover.js` | finding WoW clients and guessing toc suffixes (`init`) |
+| `src/doctor.js` | the health checks (`doctor`), one function each |
 | `src/commands/` | one module per group of commands |
 
 ## Adding things

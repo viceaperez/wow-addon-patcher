@@ -1,8 +1,22 @@
 Requirements: Node.js 20+ and git on the PATH. No packages to install.
 
 1. Clone the repo anywhere.
-2. Create `wow-addon-patcher.json` in the folder you'll work from (it's searched for upward from the current folder;
-   `--config <file>` or `WAP_CONFIG` point elsewhere). Relative paths in it are relative to the file itself.
+2. In the folder you'll work from, run `wow-addon-patcher init`. It finds your WoW clients (the ones the CurseForge
+   app manages, and the usual install folders; `--root <World of Warcraft folder>` looks elsewhere), picks one, works
+   out its toc suffix and writes `wow-addon-patcher.json`:
+   - **Which client**: the only one found, or the only one the CurseForge app manages. If that doesn't settle it, init
+     lists the clients and asks for `--client <_name_>` (e.g. `--client _classic_era_`). `--addons <AddOns folder>`
+     sets up any folder directly.
+   - **tocSuffixes**: a suffix named like the client folder if installed addons ship it (`_myclient_` → `_Myclient`),
+     else the documented one for `_retail_` (`_Mainline`) and `_classic_era_` (`_Vanilla`). Otherwise it leaves the list
+     empty and shows which suffixes the installed addons ship, so you can pick. The most common suffix is not used as a
+     guess, because many addons ship tocs for every client.
+   - **vendorSource**: the CurseForge app when it manages that client, else `none`.
+   - `--store <dir>` sets the store (default `addon-patches`), `--config <file>` writes somewhere else, and `--force`
+     replaces an existing config.
+
+   The file is plain JSON; edit it any time. Relative paths in it are relative to the file itself. It's searched for
+   upward from the current folder; `--config <file>` or `WAP_CONFIG` point elsewhere. A minimal one:
    ```json
    {
      "addons": "C:/Program Files (x86)/World of Warcraft/_retail_/Interface/AddOns",
@@ -12,16 +26,34 @@ Requirements: Node.js 20+ and git on the PATH. No packages to install.
    }
    ```
    All keys are listed under [Configuration keys](#configuration-keys) below.
-3. Optional: a one-line wrapper script in your workspace that runs the tool with that workspace as the current
+3. Run `wow-addon-patcher doctor`: see [Checking a setup](#checking-a-setup-doctor).
+4. Optional: a one-line wrapper script in your workspace that runs the tool with that workspace as the current
    folder, so every caller gets the same config:
    ```js
    // tools/patches.js
    process.exitCode = require("<clone>/src/cli").main(process.argv.slice(2), { cwd: require("path").join(__dirname, "..") });
    ```
-4. `wow-addon-patcher addons` lists what the addon manager installed and which addons are already managed.
+5. `wow-addon-patcher addons` lists what the addon manager installed and which addons are already managed.
 
 Multi-client setups (Retail + Classic): use one config per client folder, each with its own `addons`, `store` and
 `tocSuffixes`, and select it with `--config` or `WAP_CONFIG`.
+
+## Checking a setup (`doctor`)
+`doctor` checks everything the tool depends on and prints one line per finding (`ok:`, `WARN:` or `ERROR:`), then a
+summary. It exits with 1 only when there's an error. It never changes anything.
+
+| Checks | Errors | Warnings |
+|---|---|---|
+| Node.js, git | too old (Node 20, git 2.25) or missing | |
+| config, `addons` | AddOns folder unset or missing | no config file found (defaults in use) |
+| `tocSuffixes` | | none set, or no installed addon ships one of them (lists the suffixes that are installed) |
+| vendor source | | CurseForge app file not found, or it knows no addons in this folder |
+| store | not writable | |
+| each project | damaged repo, unreadable migration, state in the game unreadable | not `built`, edits in `work/` not captured, a lock (in use or stale), failing migrations in the last build |
+| links, repos, embeds | link target missing, repo or ref not found | link or embed not in its expected state |
+
+Run it after setting up, after an addon update, and whenever something looks wrong. In a script or CI job, treat
+exit code 1 as "fix the setup first".
 
 ## Running it
 `node <clone>/bin/wow-addon-patcher.js <command>`, or run `npm link` once in the clone to get a `wow-addon-patcher`

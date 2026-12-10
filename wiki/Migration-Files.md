@@ -39,6 +39,7 @@ diff --git a/SomeAddon/Core.lua b/SomeAddon/Core.lua
     vendor.git/         bare git repo: branch vendor = stock snapshots (one commit per version),
                         branch build = vendor + active migrations, refs/deployed = what the game holds
     work/               scratch checkout for edit / fix (a git worktree of vendor.git)
+    work.json           what work/ was prepared for (base commit, migration being repaired, session)
     build-state.json    the last build: head commit and each migration's outcome
     copies.json         which commit each repo-sourced copy holds
     .lock               present while a command writes this project
