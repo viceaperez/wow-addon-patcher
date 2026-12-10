@@ -1,0 +1,28 @@
+Projects can be named by key, by any of their folders, or by their upstream project id. With no project named, a
+command applies to all projects.
+
+| Command | Does |
+|---|---|
+| `status [project...]` | state of each project in the game; with no project named, also links and embeds |
+| `list [project...]` | migrations with status, title, source, upstream, origin, number of files |
+| `show <project> <migration>` | one migration file in full |
+| `addons` | installed addons the vendor source knows, and which project manages each |
+| `adopt <Folder> [--key k] [--doc d] [--repo r --stock ref [--patched ref --source s]]` | start managing an installed addon |
+| `edit <project>` | build, then `work/` = the build |
+| `capture <project> --title t --source s [--from-game] [--origin o] [--upstream u] [--copy "src -> dst"]... [--note n]... [--slug s]` | `work/` (or the game, with `--from-game`) → a new migration; after `fix`, rewrites that migration |
+| `add <project> <diff> --title t --source s [--directory d] [-p N] [--keep-eol] [--origin o] [--upstream u]` | a diff made elsewhere → a migration |
+| `fix <project> <migration>` | prepare `work/` to repair a migration that no longer applies |
+| `set <project> <migration> key=value...` | change header fields: `status`, `upstream`, `note`, `title`, `copy` |
+| `build [project...]` | rebuild and report each migration's outcome; doesn't touch the game |
+| `deploy [project...] [--partial] [--force]` | build, then make the game hold it |
+| `revert [project...]` | stock files back, copies removed |
+| `sync [project...] [--partial]` | after an update: new vendor snapshot, re-apply, deploy |
+| `link [folder...] [--force]` / `unlink <folder>...` | make / remove the config's linked folders |
+| `embed [path...] [--ref r] [--force]` | write the config's embedded copies |
+| `help` | usage of every command |
+
+Global: `--config <file>`. Environment: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_SOURCE`, plus
+whatever `sessionEnv` names (recorded as `# Session:`).
+
+**Output**: one line per project or folder, `<name padded to 24> <message>`. The exit code is 1 if any line is an
+`ERROR` or says `FAILED`, `INCOMPLETE` or `NOT deployed`; otherwise 0. An error in one project doesn't stop the others.

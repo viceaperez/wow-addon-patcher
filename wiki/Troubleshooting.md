@@ -1,0 +1,13 @@
+| You see | Why | Do |
+|---|---|---|
+| `<project> is locked by another run (pid …)` | another command is writing that project (locks expire after 15 min or when that process is gone) | wait and run again |
+| `… is "changed in game …": not deploying` | files in the game differ from every known build | `capture --from-game` to keep them, `deploy --force` to drop them |
+| `no changes to capture` | `work/` (or the game) equals the build | nothing to do, or you edited the wrong folder (paths are AddOns-relative: `work/<Folder>/...`) |
+| `has edits not captured yet` | a previous edit was never captured | capture it, or discard it (see above) |
+| `this edit conflicts with a migration added since it started` | someone changed the same lines meanwhile | `edit` again from the current build and redo it |
+| `the diff doesn't apply on the current build` | `add` with a diff made against other files | rebase the branch, check `--directory` / `-p`, or redo it with `edit` |
+| a captured patch rewrites the whole file | the file's line endings were changed by your editor or a tool (e.g. `sed -i` in Git Bash turns CRLF into LF) | `set <id> status=dropped`, restore the line endings, capture again |
+| `conflict markers left in work/` | `capture` after `fix` with unresolved markers | resolve them first |
+| `vendor unknown` in `status` | the addon's `.toc` files have no `## Version` line | harmless while the vendor source (e.g. the CurseForge app) knows the addon: updates are recognised by its file id. An addon installed by hand *and* without versions can't be told apart from hand edits: after updating one, it shows as "changed in game", which `sync` leaves alone. That case isn't handled yet, so prefer managing addons the vendor source knows |
+| `"<ref>" is not a commit, branch or tag` | a `repos` ref or `--ref` doesn't exist (branch renamed or deleted) | fix the ref in the config |
+| `copy source missing: <path>` | a plain-path `# Copy:` source was moved | fix the path, or switch it to a `<repo>:<path>` source |

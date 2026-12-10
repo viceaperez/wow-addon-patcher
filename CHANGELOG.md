@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- The wiki's pages live in `wiki/` and are published by the `wiki` workflow on every merge to `main`, so
+  documentation changes go through pull requests together with the code.
+
 ## v0.6 (2026-12-10)
 First release. The version counts the commits that added features or fixes so far (six).
 
