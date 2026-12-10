@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.6 (2026-12-10)
+- `diff <project> [<path>...]`: what the active migrations change in the stock files; `--update`: what the last addon
+  update changed; `--game`: hand edits in the game since the last deploy; `--stat`: file names only.
+- `history <project>`: the stock versions recorded and how much each update changed.
+
 ## v1.5 (2026-12-10)
 - Fix: on/off flags (`--stat`, `--accept`, `--force`, `--partial`, `--from-game`, `--keep-eol`, `--json`, `--update`,
   `--game`) took the next word as their value, so `sync --accept Foo` or `deploy --force Foo` lost the project name

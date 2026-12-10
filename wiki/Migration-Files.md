@@ -46,7 +46,5 @@ diff --git a/SomeAddon/Core.lua b/SomeAddon/Core.lua
     copy-targets.json   the AddOns paths the last deploy copied in (removed again once no migration declares them)
     .lock               present while a command writes this project
 ```
-The previous stock version is always one commit back on `vendor`, so this shows what an update changed:
-```
-git --git-dir=<store>/<project>/vendor.git diff vendor~1 vendor
-```
+Every stock version stays on `vendor`, one commit each: `history <project>` lists them, and `diff <project> --update`
+shows what the last update changed.

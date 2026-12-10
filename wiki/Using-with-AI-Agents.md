@@ -133,7 +133,7 @@ Without `--json`:
 - `ALREADY IN VENDOR`: verify that the shipped code covers the fix, then `set status=upstreamed` and `deploy`;
 - `FAILED`: `fix <project> <id>`, resolve, `capture`, `deploy`;
 - the author fixed it differently: the migration fails or is now redundant, so read
-  `git --git-dir=<store>/<project>/vendor.git diff vendor~1 vendor`, then set it `upstreamed` or `dropped`.
+  `diff <project> --update [<file>]`, then set it `upstreamed` or `dropped`.
 
 Until a failed migration is repaired, that addon runs stock. Say so.
 

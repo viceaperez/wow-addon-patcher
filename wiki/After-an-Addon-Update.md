@@ -17,7 +17,7 @@ With the game closed:
    wow-addon-patcher deploy Questie
    ```
 5. The author may fix the same bug differently, so the migration fails or still applies but is no longer needed.
-   Read the new stock code (`git --git-dir=<store>/<project>/vendor.git diff vendor~1 vendor`), and if the fix is
+   Read what the update changed (`diff <project> --update`, or `--stat` for the file list), and if the fix is
    covered, mark yours `upstreamed`.
 6. An update can also write through a linked folder, or replace the link with a plain folder. `sync` treats either as
    a new stock version, so check your linked repos are still clean.

@@ -8,6 +8,8 @@ command applies to all projects.
 | `status [project...]` | state of each project in the game; with no project named, also links and embeds |
 | `list [project...]` | migrations with status, title, source, upstream, origin, number of files |
 | `show <project> <migration>` | one migration file in full |
+| `diff <project> [<AddOns path>...] [--update \| --game] [--stat]` | what the active migrations change in the stock files; `--update`: what the last addon update changed; `--game`: what differs in the game from the last deploy (hand edits); `--stat`: file names only |
+| `history <project>...` | the stock versions recorded (date, version, file id) and how much each update changed |
 | `addons` | installed addons the vendor source knows, and which project manages each |
 | `adopt <Folder> [--key k] [--doc d] [--repo r --stock ref [--patched ref --source s]]` | start managing an installed addon |
 | `edit <project>` | build, then your scratch checkout (`work-<session>/`, or `work/` without a session id) = the build |
