@@ -4,6 +4,8 @@ const { loadConfig } = require("./config");
 const commands = require("./commands");
 
 const REPEATABLE = new Set(["copy", "note"]);
+// Flags that are on or off: they never take the next word as a value ("diff Foo --stat Foo/Core.lua", "sync --accept Foo").
+const SWITCHES = new Set(["force", "partial", "from-game", "keep-eol", "json", "stat", "update", "game", "accept"]);
 
 function parseArgs(argv) {
   const args = [], opts = {};
@@ -13,7 +15,7 @@ function parseArgs(argv) {
     if (!a.startsWith("--")) { args.push(a); continue; }
     const [k, inline] = a.slice(2).split(/=(.*)/s);
     const next = argv[i + 1];
-    const v = inline !== undefined ? inline : (next !== undefined && !/^-[-a-zA-Z]/.test(next) ? argv[++i] : true);
+    const v = inline !== undefined ? inline : (!SWITCHES.has(k) && next !== undefined && !/^-[-a-zA-Z]/.test(next) ? argv[++i] : true);
     if (REPEATABLE.has(k)) (opts[k] = opts[k] || []).push(v); else opts[k] = v;
   }
   return { args, opts };

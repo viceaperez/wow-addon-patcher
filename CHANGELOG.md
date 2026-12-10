@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.5 (2026-12-10)
+- Fix: on/off flags (`--stat`, `--accept`, `--force`, `--partial`, `--from-game`, `--keep-eol`, `--json`, `--update`,
+  `--game`) took the next word as their value, so `sync --accept Foo` or `deploy --force Foo` lost the project name
+  and acted on every project or failed. They never take a value now.
+
 ## v1.4 (2026-12-10)
 - `sync <project> --accept [--version <label>]`: take a "changed in game" folder as the new stock version, for updates
   the tool can't recognise (an addon installed by hand whose tocs carry no version), then re-apply and deploy. Only for
