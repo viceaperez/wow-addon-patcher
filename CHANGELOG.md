@@ -14,7 +14,9 @@
 - `embed`: copies of a repo's files at a chosen commit, branch or tag (`repos` + `embeds` in the config), e.g. a
   library your addon loads from `Libs/`, so the game never runs the library's working tree. `--ref` for one run;
   `status` shows each copy's ref and whether it moved, holds another ref or was edited by hand.
-- Guides: `docs/cli.md` (command-line use) and `docs/agents.md` (use from AI agents and scripts).
+- Documentation in the GitHub wiki (concepts, setup, states, workflows, updates, own addons and libraries, command
+  reference, troubleshooting, use from AI agents and scripts, development); the README keeps the why, the what and a
+  minimal setup.
 - `# Copy:` sources can name a configured repo: `<repo>:<path>` (its ref) or `<repo>@<ref>:<path>`. `deploy` copies
   from that commit instead of the working tree; `status` shows the ref each project's copies hold and says
   "copies outdated (deploy)" once it moves.
