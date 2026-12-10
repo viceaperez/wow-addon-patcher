@@ -411,6 +411,49 @@ test("embed: a library from a repo at a chosen ref, never its working tree", t =
   ok(f.run("status"), /Foo_Data\/Libs\/Lib-1\.0 +embed: its addon folder is missing/);
 });
 
+test("copy from a repo at a ref: deployed from the commit, outdated when the ref moves", t => {
+  const f = setup(t);
+  const lib = path.join(f.root, "dev", "Lib");
+  fs.mkdirSync(path.join(lib, "Lib-1.0"), { recursive: true });
+  const git = (...a) => execFileSync("git", ["-C", lib, ...a], { encoding: "utf8",
+    env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+  git("init", "-q", "-b", "main"); git("config", "core.autocrlf", "false");
+  fs.writeFileSync(path.join(lib, "Lib-1.0", "Lib.lua"), "-- v1\n");
+  fs.writeFileSync(path.join(lib, "LibStub.lua"), "-- stub v1\n");
+  git("add", "-A"); git("commit", "-q", "-m", "v1");
+  const v1 = git("rev-parse", "HEAD").trim();
+  fs.writeFileSync(path.join(lib, "Lib-1.0", "Lib.lua"), "-- uncommitted\n");
+  const cfg = JSON.parse(fs.readFileSync(f.config, "utf8"));
+  fs.writeFileSync(f.config, JSON.stringify({ ...cfg, repos: { Lib: { path: "dev/Lib", ref: "main" } } }));
+
+  ok(f.run("edit", "Foo"));
+  f.editLine("Foo/Core.lua", 3, "local core3 = LibStub('Lib-1.0')", f.work("Foo/Core.lua"));
+  ok(f.run("capture", "Foo", "--title", "Use Lib", "--copy", "Lib:Lib-1.0 -> Foo/Libs/Lib-1.0", "--copy", `Lib@${v1}:LibStub.lua -> Foo/Libs/LibStub.lua`));
+  ok(f.run("deploy", "Foo"));
+  assert.equal(f.read("Foo/Libs/Lib-1.0/Lib.lua"), "-- v1\n", "the committed ref, not the working tree");
+  assert.equal(f.read("Foo/Libs/LibStub.lua"), "-- stub v1\n", "a single file lands at its AddOns path");
+  ok(f.run("status", "Foo"), new RegExp(`Foo +built \\| .* \\| copies from Lib main @ ${v1.slice(0, 7)}, Lib ${v1} @ ${v1.slice(0, 7)}`));
+
+  // The branch moves: only a change to a copied path makes the copies outdated.
+  git("checkout", "-q", "--", "."); fs.writeFileSync(path.join(lib, "README.md"), "docs\n");
+  git("add", "-A"); git("commit", "-q", "-m", "docs");
+  ok(f.run("status", "Foo"), /Foo +built \|/);
+  fs.writeFileSync(path.join(lib, "Lib-1.0", "Lib.lua"), "-- v2\n"); fs.writeFileSync(path.join(lib, "LibStub.lua"), "-- stub v2\n");
+  git("commit", "-qam", "v2");
+  ok(f.run("status", "Foo"), /Foo +built, copies outdated \(deploy\)/);
+  ok(f.run("deploy", "Foo"));
+  assert.equal(f.read("Foo/Libs/Lib-1.0/Lib.lua"), "-- v2\n");
+  assert.equal(f.read("Foo/Libs/LibStub.lua"), "-- stub v1\n", "a pinned commit stays put");
+  ok(f.run("status", "Foo"), /Foo +built \|/);
+
+  // revert removes repo copies too; a ref that no longer exists stops the deploy.
+  ok(f.run("revert", "Foo"));
+  assert.ok(!fs.existsSync(f.path("Foo/Libs")), "copies removed");
+  ok(f.run("deploy", "Foo"));
+  git("branch", "-m", "main", "trunk");
+  fails(f.run("deploy", "Foo"), /"main" is not a commit, branch or tag/);
+});
+
 test("embed: config errors", t => {
   const f = new Fixture();
   t.after(() => f.cleanup());

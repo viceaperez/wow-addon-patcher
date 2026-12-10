@@ -37,7 +37,7 @@ Create `wow-addon-patcher.json` in the folder you'll run it from (or any parent 
 |---|---|
 | `addons` | the client's `Interface/AddOns` folder |
 | `store` | where projects are kept (default `addon-patches`). Keep it out of public repos: patches contain bits of the addons' code |
-| `root` | base folder for the source side of `# Copy:` lines (default: the config's folder) |
+| `root` | base folder for the source side of `# Copy:` lines (default: the config's folder); a source written `<repo>:<path>` comes from `repos` instead |
 | `tocSuffixes` | toc suffixes of your client, most specific first (`_Mainline`, `_Vanilla`, `_Cata`...); used to read the installed version |
 | `vendorSource` | `{ "type": "curseforge", "manifest": "<path to AddonGameInstance.json>" }` (the default finds the CurseForge app's file on Windows), or `{ "type": "none" }` |
 | `sessionEnv` | environment variables that identify who/what runs a command, recorded in each migration (default `["WAP_SESSION"]`) |
@@ -112,6 +112,12 @@ link in the way is replaced (the link only); a folder `embed` didn't make, or on
 `<name>.wap-old-<time>`, and only with `--force`. If the copy lands inside your own addon's repo (through a link),
 have that repo ignore it.
 
+The same repos can feed migrations' `# Copy:` lines: a source written `<repo>:<path>` comes from the repo's configured
+ref, and `<repo>@<ref>:<path>` pins one copy to another commit, branch or tag. `deploy` writes it from that commit,
+never the working tree, and records what it wrote; `status` shows `copies from <repo> <ref> @ <commit>` and says
+`built, copies outdated (deploy)` once the ref points at other files. So the library your addon loads and the copies
+your patches put into other addons can all come from one chosen commit.
+
 Already keep an addon's patches in git? `adopt <Folder> --repo <repo> --stock <ref> --patched <ref> --source me`
 takes the stock files from one ref and turns each commit up to the other into a migration.
 
@@ -147,6 +153,7 @@ per-project lock.
 # Origin: where it was developed (a fork branch)
 # Upstream: the pull request or issue
 # Copy: libs/MyLib -> SomeAddon/Libs/MyLib      (repeatable; copied in at deploy, never part of the patch)
+# Copy: MyLib:MyLib-1.0 -> SomeAddon/Libs/MyLib-1.0   (from a configured repo at its ref; MyLib@<ref>:... pins one)
 # Notes: free text                               (repeatable)
 #
 diff --git a/SomeAddon/Core.lua b/SomeAddon/Core.lua

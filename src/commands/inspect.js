@@ -11,8 +11,9 @@ const status = {
       const fresh = bs && bs.head === p.git.rev("refs/heads/build");
       const problems = fresh && bs.problems.length ? ` | PROBLEMS: ${bs.problems.map(x => x.id).join(", ")} (run build ${p.key})` : "";
       const links = Object.entries(ctx.game.links(p)).map(([f, t]) => `${f} -> ${t}`);
+      const held = [...new Set(Object.values(ctx.game.repoCopies(p)).map(c => `${c.repo} ${c.ref} @ ${c.commit.slice(0, 7)}`))];
       ctx.report(p.key, `${ctx.game.state(p)} | vendor ${p.meta.vendor ? p.meta.vendor.version : "?"} | ${active} active of ${all.length} migrations${problems}` +
-        (links.length ? ` | linked: ${links.join(", ")}` : ""));
+        (links.length ? ` | linked: ${links.join(", ")}` : "") + (held.length ? ` | copies from ${held.join(", ")}` : ""));
     }
     // The config's linked folders, when no project was named.
     if (!args.length && Object.keys(ctx.config.links).length)

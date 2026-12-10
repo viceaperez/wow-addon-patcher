@@ -6,6 +6,8 @@
 //   # Created: 2026-01-31        # Status: active | disabled | upstreamed | dropped
 //   # Origin: where it was developed       # Upstream: PR or issue
 //   # Copy: <source> -> <AddOns path>       (repeatable; copied in at deploy, never part of the patch)
+//                                           <source>: a path (from the config's "root"), or "<repo>:<path>" /
+//                                           "<repo>@<ref>:<path>" for a repo in the config's "repos" at a ref
 //   # Notes: free text                      (repeatable)
 //   #
 //   diff --git a/<Folder>/file.lua b/<Folder>/file.lua
