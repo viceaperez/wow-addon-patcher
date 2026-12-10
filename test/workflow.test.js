@@ -678,3 +678,65 @@ test("history and diff: stock versions, what migrations change, what an update c
   fails(f.run("diff", "Foo", "--update", "--game"), /not both/);
   fails(f.run("history"), /which project/);
 });
+
+// A .zip with these files (deflated, or stored when store is set). CRCs are left at 0: the reader doesn't check them.
+function makeZip(file, entries, { store = false } = {}) {
+  const zlib = require("zlib");
+  const locals = [], centrals = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(entries)) {
+    const data = Buffer.from(text), body = store ? data : zlib.deflateRawSync(data), nameBuf = Buffer.from(name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(store ? 0 : 8, 8);
+    local.writeUInt32LE(body.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(nameBuf.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(store ? 0 : 8, 10);
+    central.writeUInt32LE(body.length, 20); central.writeUInt32LE(data.length, 24); central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, nameBuf, body);
+    centrals.push(central, nameBuf);
+    offset += 30 + nameBuf.length + body.length;
+  }
+  const cd = Buffer.concat(centrals), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(entries).length, 8); end.writeUInt16LE(Object.keys(entries).length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  fs.writeFileSync(file, Buffer.concat([...locals, cd, end]));
+}
+
+test("adopt --stock-zip: an install already patched by hand gets its stock files from the release zip", t => {
+  const f = new Fixture();
+  t.after(() => f.cleanup());
+  // The release zip, as downloaded: CRLF files, both folders of the package, a folder entry.
+  const zipEntries = {};
+  for (const rel of ["Foo/Foo.toc", "Foo/Foo_Vanilla.toc", "Foo/Core.lua", "Foo/UI.lua", "Foo_Data/Foo_Data.toc", "Foo_Data/Data.lua"])
+    zipEntries[rel] = fs.readFileSync(f.path(rel));
+  zipEntries["Foo/Libs/"] = "";
+  const zip = path.join(f.root, "Foo-1.0.0.zip");
+  makeZip(zip, zipEntries);
+  // Someone patched the installed copy by hand before adopting.
+  f.editLine("Foo/Core.lua", 7, "local core7 = 'hand patch'");
+
+  const r = ok(f.run("adopt", "Foo", "--stock-zip", zip));
+  assert.match(r.out, /adopted .*stock from Foo-1\.0\.0\.zip\); game: changed in game/);
+  assert.match(r.out, /the game differs from the zip's files: capture Foo --from-game/);
+  ok(f.run("capture", "Foo", "--from-game", "--title", "The old hand patch"), /the game already has it/);
+  ok(f.run("status", "Foo"), /Foo +built \| vendor 1\.0\.0 \| 1 active of 1 migrations/);
+  const show = ok(f.run("show", "Foo", "old-hand-patch")).out;
+  assert.match(show, /^\+local core7 = 'hand patch'\r?$/m);
+  assert.equal((show.match(/^diff --git/gm) || []).length, 1, "only the patched file, byte for byte (CRLF kept)");
+
+  // Stored entries read the same; bad input is refused and leaves nothing behind.
+  const stored = path.join(f.root, "stored.zip");
+  makeZip(stored, { "Foo/Core.lua": "x" }, { store: true });
+  assert.deepEqual(require("../src/zip").readZip(stored).map(e => [e.name, e.data.toString()]), [["Foo/Core.lua", "x"]]);
+  const g = new Fixture();
+  t.after(() => g.cleanup());
+  makeZip(path.join(g.root, "other.zip"), { "Bar/Bar.lua": "x" });
+  fails(g.run("adopt", "Foo", "--stock-zip", path.join(g.root, "other.zip")), /has none of the folders Foo, Foo_Data/);
+  fails(g.run("adopt", "Foo", "--stock-zip", path.join(g.root, "missing.zip")), /not found/);
+  fs.writeFileSync(path.join(g.root, "bad.zip"), "not a zip");
+  fails(g.run("adopt", "Foo", "--stock-zip", path.join(g.root, "bad.zip")), /is not a zip file/);
+  makeZip(path.join(g.root, "evil.zip"), { "Foo/../../evil.lua": "x" });
+  fails(g.run("adopt", "Foo", "--stock-zip", path.join(g.root, "evil.zip")), /unsafe path/);
+  ok(g.run("adopt", "Foo"), /adopted/);
+});

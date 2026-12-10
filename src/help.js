@@ -35,9 +35,11 @@ const HELP = {
   ] },
   adopt: { page: "Workflows#start-managing-an-addon-adopt", text: [
     "Starts managing an installed addon: snapshots its folders as the stock version. The installed copy must be",
-    "stock (restore it first if you already hand-patched it, then capture --from-game).",
+    "stock, unless the stock files come from elsewhere (--stock-zip, --repo).",
     "--repo <repo> --stock <ref> [--patched <ref> --source <who>]   stock files from a git ref; each commit up to",
     "                                                              --patched becomes a migration",
+    "--stock-zip <release.zip>   stock files from the addon's release zip, for an install already patched by hand:",
+    "                            then capture --from-game keeps those edits as a migration",
     "--key <name>   another project name;  --doc <file>   its notes file",
   ] },
   edit: { page: "Workflows#change-an-addon-edit-capture-deploy", text: [

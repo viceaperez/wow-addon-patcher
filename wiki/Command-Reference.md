@@ -11,7 +11,7 @@ command applies to all projects.
 | `diff <project> [<AddOns path>...] [--update \| --game] [--stat]` | what the active migrations change in the stock files; `--update`: what the last addon update changed; `--game`: what differs in the game from the last deploy (hand edits); `--stat`: file names only |
 | `history <project>...` | the stock versions recorded (date, version, file id) and how much each update changed |
 | `addons` | installed addons the vendor source knows, and which project manages each |
-| `adopt <Folder> [--key k] [--doc d] [--repo r --stock ref [--patched ref --source s]]` | start managing an installed addon |
+| `adopt <Folder> [--key k] [--doc d] [--repo r --stock ref [--patched ref --source s] \| --stock-zip <release.zip>]` | start managing an installed addon; stock from the game, a git ref, or the release zip |
 | `edit <project>` | build, then your scratch checkout (`work-<session>/`, or `work/` without a session id) = the build |
 | `capture <project> --title t --source s [--from-game] [--origin o] [--upstream u] [--copy "src -> dst"]... [--note n]... [--slug s]` | `work/` (or the game, with `--from-game`) → a new migration; after `fix`, rewrites that migration |
 | `add <project> <diff> --title t --source s [--directory d] [-p N] [--keep-eol] [--origin o] [--upstream u]` | a diff made elsewhere → a migration |
