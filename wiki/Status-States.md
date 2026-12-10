@@ -10,7 +10,7 @@
 | `built, copies missing (deploy)` | build is in place, but a `# Copy:` target is gone | `deploy` |
 | `built, copies outdated (deploy)` | a repo-sourced copy's ref now points at other files | `deploy` |
 | `new version (sync)` | the addon manager installed another version | `sync` |
-| `changed in game (capture --from-game, or deploy --force)` | someone edited files in the game folder | keep: `capture --from-game`; discard: `deploy --force` |
+| `changed in game (capture --from-game, or deploy --force)` | someone edited files in the game folder, or an addon without a version was updated by hand | keep the edits: `capture --from-game`; discard them: `deploy --force`; it's an update: `sync <project> --accept` |
 | `not installed` | none of the project's folders are in AddOns | reinstall, or leave it |
 
 `| PROBLEMS: <ids> (run build <project>)` means the last build had a migration that failed or that the vendor already

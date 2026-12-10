@@ -24,3 +24,15 @@ With the game closed:
 
 `sync` on a project that is `built` says `up to date`. One that only needs a deploy is deployed. Any other state is
 reported as `<state>: check by hand`.
+
+### An update the tool can't recognise (`--accept`)
+An update is recognised by the addon manager's file id, or else by the versions in the `.toc` files. An addon
+installed by hand whose tocs carry no `## Version` has neither, so after updating it the folder just reads as
+"changed in game", and `sync` says `check by hand`. If what changed really is the update:
+```
+wow-addon-patcher sync Foo --accept --version 2.0      # take the game's files as the new stock, label it 2.0
+```
+This records what the game holds as the new stock version, then re-applies the migrations and deploys, like any
+sync. `--version` is optional (the label otherwise stays `unknown`). `--accept` only works on projects you name, and
+only on ones that are "changed in game". **Anything else changed in that folder becomes "stock" too**: if you also
+edited files there by hand, `capture --from-game` them first.

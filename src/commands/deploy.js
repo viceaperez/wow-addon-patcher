@@ -41,16 +41,25 @@ const revert = {
 };
 
 // After the addon manager installed a new version: snapshot it, re-apply the migrations, deploy if they all apply.
+// --accept: for projects named, take a "changed in game" folder as the new stock version too (an update the tool
+// couldn't recognise: an addon installed by hand whose tocs carry no version). --version labels that version.
 const sync = {
-  name: "sync", usage: "sync [<project>...] [--partial]", summary: "after an update: new vendor snapshot, re-apply, deploy",
+  name: "sync", usage: "sync [<project>...] [--partial] [--accept --version <label>]",
+  summary: "after an update: new vendor snapshot, re-apply, deploy; --accept takes a changed folder as the new stock",
   run(ctx, args, opts) {
+    if (opts.accept && !args.length) throw new Error("sync --accept takes the game's files as stock: name the projects (sync <project> --accept)");
+    if (opts.version === true) throw new Error("--version needs a label");
     ctx.each(ctx.store.pick(args), p => {
       const st = ctx.game.state(p);
       if (st === STATES.BUILT || st === STATES.STOCK_ONLY) { ctx.report(p.key, "up to date"); return; }
       if ([STATES.COPIES_MISSING, STATES.STOCK, STATES.OLDER].includes(st)) {
         build(p); ctx.game.deploy(p); ctx.report(p.key, `was "${st}": deployed`); return;
       }
-      if (st !== STATES.NEW_VERSION) { ctx.report(p.key, `${st}: check by hand`); return; }
+      const accepting = opts.accept && st === STATES.CHANGED;
+      if (st !== STATES.NEW_VERSION && !accepting) {
+        ctx.report(p.key, st === STATES.CHANGED ? `${st}: check by hand (if it's an update the tool couldn't recognise: sync ${p.key} --accept)` : `${st}: check by hand`);
+        return;
+      }
       const entry = ctx.vendor.entryFor(p);
       if (entry) {
         // The package may have gained or lost folders; the main one stays first.
@@ -58,6 +67,8 @@ const sync = {
         p.meta.folders = [p.mainFolder, ...installed.filter(f => f !== p.mainFolder)];
       }
       const info = ctx.vendor.installed(p);
+      if (typeof opts.version === "string") info.version = opts.version;
+      if (accepting) ctx.report(p.key, `accepted what the game holds as the new stock version (${info.version})`);
       ctx.vendor.record(p, ctx.game.tree(p), info);
       p.git.updateRef("refs/deployed", "refs/heads/vendor"); // the game holds the new stock now
       const r = build(p);
