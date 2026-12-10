@@ -35,7 +35,7 @@ function main(argv, { out = console.log, env = process.env, cwd = process.cwd() 
   }
   let ctx;
   try {
-    ctx = new Context({ config: loadConfig({ file: opts.config, env, cwd }), out });
+    ctx = new Context({ config: loadConfig({ file: opts.config, env, cwd, allowMissing: !!commands[name].createsConfig }), out });
     commands[name].run(ctx, args, opts);
   } catch (e) {
     if (!ctx) { out(`ERROR ${e.message}`); return 1; }

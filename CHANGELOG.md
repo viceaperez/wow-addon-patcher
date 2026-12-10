@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v1.0 (2026-12-10)
+- `init`: finds your WoW clients (from the CurseForge app's list and the usual install folders), picks one or asks
+  which, works out its toc suffix and writes `wow-addon-patcher.json`.
+- `doctor`: checks Node, git, the config, the AddOns folder, toc suffixes, the vendor source, the store, every project
+  (repo, migrations, locks, uncaptured edits, last build, state in the game), links, repos and embeds. Exit 1 only on errors.
+- From here on, every feature or fix is its own release: v1.1, v1.2, ...
 - The wiki's pages live in `wiki/` and are published by the `wiki` workflow on every merge to `main`, so
   documentation changes go through pull requests together with the code.
 

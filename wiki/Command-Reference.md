@@ -3,6 +3,8 @@ command applies to all projects.
 
 | Command | Does |
 |---|---|
+| `init [--client <_name_> \| --addons <dir>] [--root <WoW folder>] [--store <dir>] [--force]` | find your WoW client and write `wow-addon-patcher.json` (see [Setup](Setup)) |
+| `doctor` | check the setup; exit 1 only on errors (see [Setup](Setup#checking-a-setup-doctor)) |
 | `status [project...]` | state of each project in the game; with no project named, also links and embeds |
 | `list [project...]` | migrations with status, title, source, upstream, origin, number of files |
 | `show <project> <migration>` | one migration file in full |

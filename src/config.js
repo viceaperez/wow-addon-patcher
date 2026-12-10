@@ -13,13 +13,20 @@ function findConfig(start) {
   }
 }
 
-function loadConfig({ file, cwd = process.cwd(), env = process.env } = {}) {
-  const cfgFile = file || env.WAP_CONFIG || findConfig(cwd);
+// allowMissing: a config file named by --config / WAP_CONFIG may not exist yet (init creates it): use defaults.
+function loadConfig({ file, cwd = process.cwd(), env = process.env, allowMissing = false } = {}) {
+  const requested = file || env.WAP_CONFIG || null;
+  let cfgFile = requested || findConfig(cwd);
+  if (cfgFile && allowMissing && !fs.existsSync(cfgFile)) cfgFile = null;
   const raw = cfgFile ? JSON.parse(fs.readFileSync(cfgFile, "utf8")) : {};
   const base = cfgFile ? path.dirname(path.resolve(cfgFile)) : cwd;
   const abs = p => (p ? path.resolve(base, p) : null);
   const cfg = {
     file: cfgFile,
+    // The folder the tool was started from (init writes the config there).
+    cwd: path.resolve(cwd),
+    // The config file asked for by --config / WAP_CONFIG, existing or not.
+    requested: requested ? path.resolve(cwd, requested) : null,
     // Interface/AddOns of the game client the patches are deployed to.
     addons: abs(env.WAP_ADDONS || raw.addons),
     // Where projects (addon.json, migrations/, vendor.git) live.

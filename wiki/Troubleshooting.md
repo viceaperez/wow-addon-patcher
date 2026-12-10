@@ -1,3 +1,5 @@
+Start with `wow-addon-patcher doctor`: it checks the setup, every project, the links and the embeds in one go.
+
 | You see | Why | Do |
 |---|---|---|
 | `<project> is locked by another run (pid …)` | another command is writing that project (locks expire after 15 min or when that process is gone) | wait and run again |
