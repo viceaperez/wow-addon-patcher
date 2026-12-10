@@ -1,0 +1,34 @@
+name: publish
+# Publishes the package to npm when a GitHub release is published (or by hand). Needs the repository secret
+# NPM_TOKEN (an npm automation token); without it the job says so and publishes nothing.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write   # npm provenance: the package says which workflow run built it
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm test
+      - name: Check the tag matches package.json
+        if: github.event_name == 'release'
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          tag="${GITHUB_REF_NAME#v}"
+          case "$v" in "$tag"|"$tag".0) ;; *) echo "::error::tag $GITHUB_REF_NAME doesn't match package.json $v"; exit 1;; esac
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then echo "::warning::NPM_TOKEN isn't set: nothing published"; exit 0; fi
+          v="$(node -p "require('./package.json').version")"
+          if npm view "wow-addon-patcher@$v" version >/dev/null 2>&1; then echo "wow-addon-patcher@$v is already on npm"; exit 0; fi
+          npm publish --provenance --access public

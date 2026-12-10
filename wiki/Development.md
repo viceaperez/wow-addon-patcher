@@ -45,3 +45,13 @@ with Node 20 and 22. On Windows the tests use real junctions.
 - Every change comes with a test in `test/`, and `npm test` must pass on Windows and Linux.
 - Update the documentation (the `wiki/` folder; it is published to this wiki on merge) and `CHANGELOG.md` in the
   same change. Don't edit the wiki on GitHub: the next publish overwrites it.
+
+## Releasing
+Versions are `X.Y`: each feature or fix is its own release (`Y + 1`); docs-only changes don't bump the version.
+1. In the change's pull request: set `version` in `package.json` to `X.Y.0` and add a `## vX.Y (date)` section at the top
+   of `CHANGELOG.md`.
+2. After merging: tag `vX.Y` on `main`, push the tag, and publish a GitHub release from that section of the changelog.
+3. The `publish` workflow then runs the tests, checks the tag matches `package.json`, and publishes to npm with
+   provenance. It needs the repository secret `NPM_TOKEN` (an npm automation token); without it, it publishes nothing
+   and says so. It can also be run by hand (Actions → publish), which publishes the current version if npm doesn't
+   have it yet.
