@@ -10,15 +10,19 @@ const STATES = {
   BUILT: "built", COPIES_MISSING: "built, copies missing (deploy)", STOCK_ONLY: "stock (no active migrations)",
   STOCK: "stock (deploy)", OLDER: "older build (deploy)", NEW_VERSION: "new version (sync)",
   CHANGED: "changed in game (capture --from-game, or deploy --force)",
+  COPIES_OUTDATED: "built, copies outdated (deploy)",
 };
-const DEPLOYABLE = new Set([STATES.BUILT, STATES.COPIES_MISSING, STATES.STOCK_ONLY, STATES.STOCK, STATES.OLDER]);
+const DEPLOYABLE = new Set([STATES.BUILT, STATES.COPIES_MISSING, STATES.COPIES_OUTDATED, STATES.STOCK_ONLY, STATES.STOCK, STATES.OLDER]);
 
 class GameFolder {
-  constructor({ addonsDir, root, vendor }) {
+  // repos: SourceRepos, for copies taken from a configured repo at a ref ("<repo>[@<ref>]:<path>").
+  constructor({ addonsDir, root, vendor, repos = null }) {
     this.dir = addonsDir;
     this.root = root;
     this.vendor = vendor;
+    this.repos = repos;
   }
+  repoSource(src) { return this.repos ? this.repos.parse(src) : null; }
   folders(project) { return project.folders.filter(f => fs.existsSync(path.join(this.dir, f))); }
 
   // Installed folders that are a junction or symlink to somewhere else (e.g. a git repo of your own): { folder: target }.
@@ -59,7 +63,9 @@ class GameFolder {
     const git = project.git, t = this.tree(project);
     if (t === git.tree("refs/heads/build")) {
       if (t === git.tree("refs/heads/vendor")) return STATES.STOCK_ONLY;
-      return project.migrations.activeCopies().every(([, dst]) => fs.existsSync(path.join(this.dir, dst))) ? STATES.BUILT : STATES.COPIES_MISSING;
+      const copies = project.migrations.activeCopies();
+      if (!copies.every(([, dst]) => fs.existsSync(path.join(this.dir, dst)))) return STATES.COPIES_MISSING;
+      return this.outdatedCopies(project).length ? STATES.COPIES_OUTDATED : STATES.BUILT;
     }
     if (t === git.tree("refs/heads/vendor")) return STATES.STOCK;
     if (t === git.tree("refs/deployed")) return STATES.OLDER;
@@ -77,7 +83,9 @@ class GameFolder {
     this.writeFrom(project, build, files);
     const keep = new Set(project.migrations.activeCopies().map(c => c[1]));
     for (const t of project.migrations.copyTargets()) if (!keep.has(t)) this.removeCopy(t);
-    for (const [src, dst] of project.migrations.activeCopies()) this.copyIn(src, dst);
+    const copied = {};
+    for (const [src, dst] of project.migrations.activeCopies()) { const r = this.copyIn(src, dst); if (r) copied[dst] = r; }
+    project.setState("copies", copied);
     git.updateRef("refs/deployed", build);
     return files.size;
   }
@@ -89,6 +97,7 @@ class GameFolder {
     const files = new Set([...git.diffNames(vendor, build), ...git.diffNames(vendor, deployed)]);
     this.writeFrom(project, vendor, files);
     for (const t of project.migrations.copyTargets()) this.removeCopy(t);
+    project.setState("copies", {});
     git.updateRef("refs/deployed", vendor);
     return files.size;
   }
@@ -109,8 +118,34 @@ class GameFolder {
       fs.writeFileSync(target, blob);
     }
   }
+  // What the deployed repo copies hold: { dst: { repo, ref, commit, tree } } (plain-path copies aren't recorded).
+  repoCopies(project) { return project.state("copies") || {}; }
+  // Active repo copies whose ref now points at other files than the ones deployed: [dst].
+  outdatedCopies(project) {
+    const held = this.repoCopies(project);
+    return project.migrations.activeCopies().filter(([src, dst]) => {
+      const s = this.repoSource(src);
+      if (!s) return false;
+      const h = held[dst];
+      if (!h || h.repo !== s.repo || h.ref !== s.ref) return true;
+      try { return this.repos.locate(s).tree !== h.tree; } catch { return true; }
+    }).map(([, dst]) => dst);
+  }
+
+  // Copies <src> to AddOns/<dst>. A repo source is taken from its ref's commit; returns what was copied, for the record.
   copyIn(src, dst) {
-    const from = path.resolve(this.root, src), to = path.join(this.dir, dst);
+    const to = path.join(this.dir, dst), s = this.repoSource(src);
+    if (s) {
+      const at = this.repos.locate(s), files = this.repos.files(s.repo, at.commit, s.path);
+      fs.rmSync(to, { recursive: true, force: true });
+      for (const f of files) {
+        const p = at.isFile ? to : path.join(to, ...f.rel.split("/"));
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        fs.writeFileSync(p, f.data);
+      }
+      return { repo: s.repo, ref: s.ref, commit: at.commit, tree: at.tree };
+    }
+    const from = path.resolve(this.root, src);
     if (!fs.existsSync(from)) throw new Error(`copy source missing: ${src}`);
     fs.rmSync(to, { recursive: true, force: true });
     fs.mkdirSync(path.dirname(to), { recursive: true });
