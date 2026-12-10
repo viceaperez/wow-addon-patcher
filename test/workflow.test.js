@@ -644,3 +644,37 @@ test("sync --accept: an update the tool can't recognise (no vendor source, no to
   ok(f.run("status", "Foo"), /Foo +built \| vendor 2\.0-manual/);
   ok(f.run("sync"), /Foo +up to date/);
 });
+
+test("history and diff: stock versions, what migrations change, what an update changed, hand edits in the game", t => {
+  const f = setup(t);
+  fails(f.run("diff", "Foo", "--update"), /only one stock version/);
+  addWorkMigration(f, "Ours", "Foo/Core.lua", 4, "local core4 = 'ours'");
+  ok(f.run("deploy", "Foo"));
+  f.installStock("1.1.0", 101, { "Foo_Data/Data.lua": ["-- new data"] });
+  ok(f.run("sync", "Foo"));
+
+  let r = ok(f.run("history", "Foo"));
+  assert.match(r.out, /1\.0\.0 +file 100 +\w{7} +first snapshot/);
+  assert.match(r.out, /1\.1\.0 +file 101 +\w{7} +4 files changed/);
+  // Default: stock vs build, as a patch.
+  r = ok(f.run("diff", "Foo"));
+  assert.match(r.out, /Foo: 1 files: what the active migrations change/);
+  assert.match(r.out, /^\+local core4 = 'ours'/m);
+  // --update --stat: what the last update changed, names only; a path filter narrows it.
+  r = ok(f.run("diff", "Foo", "--update", "--stat"));
+  assert.match(r.out, /M +Foo_Data\/Data\.lua/);
+  assert.doesNotMatch(r.out, /^diff --git/m);
+  ok(f.run("diff", "Foo", "--update", "--stat", "Foo/Core.lua"), /0 files/);
+  // --game: a hand edit since the last deploy.
+  f.editLine("Foo/UI.lua", 2, "local ui2 = 'by hand'");
+  r = ok(f.run("diff", "Foo", "--game"));
+  assert.match(r.out, /^\+local ui2 = 'by hand'/m);
+  // --json
+  const doc = JSON.parse(f.run("diff", "Foo", "--game", "--json").out);
+  assert.deepEqual(doc.results[0].files, [{ status: "M", file: "Foo/UI.lua" }]);
+  assert.match(doc.results[0].patch, /by hand/);
+  const hist = JSON.parse(f.run("history", "Foo", "--json").out).results[0].versions;
+  assert.deepEqual(hist.map(v => [v.version, v.fileId]), [["1.0.0", 100], ["1.1.0", 101]]);
+  fails(f.run("diff", "Foo", "--update", "--game"), /not both/);
+  fails(f.run("history"), /which project/);
+});

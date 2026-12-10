@@ -18,6 +18,7 @@ wow-addon-patcher edit Questie            # your scratch checkout = the current 
 # ... edit files under <store>/Questie/work-<session>/Questie/... (or work/Questie/...) ...
 wow-addon-patcher capture Questie --title "Don't error on a nil quest id" --source me
 wow-addon-patcher show Questie <id>       # check the patch holds only the lines you meant
+wow-addon-patcher diff Questie            # everything the active migrations change, together
 wow-addon-patcher deploy Questie
 ```
 - `--title` is one line: what and why. `--source` says who made the change (a person, a tool, a chat). Set

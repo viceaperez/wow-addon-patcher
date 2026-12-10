@@ -3,6 +3,7 @@
 const commands = [
   ...require("./setup"),
   ...require("./inspect"),
+  ...require("./compare"),
   ...require("./deploy"),
   ...require("./change"),
   ...require("./adopt"),
