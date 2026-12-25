@@ -3,8 +3,9 @@
 npm test
 ```
 The suite (`node:test`, no dependencies) runs every command against a generated fake install: a fake AddOns folder,
-a fake CurseForge manifest and throwaway git repos. No game or addon manager is needed. CI runs it on Linux and Windows
-with Node 20 and 22. On Windows the tests use real junctions.
+a fake CurseForge manifest and throwaway git repos. No game or addon manager is needed. CI runs it on Linux, Windows and
+macOS with Node 20 and 22. The Lua check's tests use a stand-in for Elune; set `WAP_TEST_ELUNE` to Elune's interpreter to run
+them against the real one, as one CI job does. On Windows the tests use real junctions.
 
 ## Layout
 | Module | Role |
@@ -22,6 +23,7 @@ with Node 20 and 22. On Windows the tests use real junctions.
 | `src/vendor.js`, `src/toc.js`, `src/sources/` | stock snapshots; reading installed versions; vendor sources (CurseForge app, none) |
 | `src/zip.js` | reading release zips (`adopt --stock-zip`) |
 | `src/eol.js` | matching a diff's line endings to the addon's files |
+| `src/lua.js` | the Lua syntax check with Elune |
 | `src/links.js` | linked folders |
 | `src/repos.js`, `src/embeds.js` | repos at a ref; embedded copies |
 | `src/discover.js` | finding WoW clients and guessing toc suffixes (`init`) |

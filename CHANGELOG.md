@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v1.11 (2026-12-25)
+- Lua syntax check with [Elune](https://github.com/meorawr/elune), the Lua 5.1 that follows the game client's. Name its
+  interpreter in the config (`elune`) and `deploy` and `sync` stop, with file and line, when a file your migrations
+  changed doesn't compile; `--no-check` deploys anyway. `build` reports it and `capture` / `add` warn. A file the addon
+  already ships broken doesn't count. `doctor` checks that Elune runs.
 - Published on npm (`npm install -g wow-addon-patcher`). Releases publish through npm trusted publishing: no token
   is stored.
 

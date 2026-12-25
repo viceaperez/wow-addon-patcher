@@ -72,8 +72,9 @@ If the project's notes file exists (`docTemplate`), read it before changing anyt
 wow-addon-patcher show <project> <new id>   # only the intended lines? no whole-file rewrite?
 ```
 If the patch rewrites whole files, line endings changed: `set <project> <id> status=dropped note="line endings"`,
-fix the file and capture again. When the addon has code you can check offline (a Lua syntax check, unit tests),
-run it on the files in `work/`.
+fix the file and capture again. With `elune` in the config, `capture` warns about Lua syntax
+errors and `deploy` refuses them: fix the code, don't reach for `--no-check`. When the addon has unit tests, run them on
+the files in `work/`.
 
 **4. Deploy, then re-check**
 ```

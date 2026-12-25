@@ -9,6 +9,7 @@ const { GameFolder } = require("./game");
 const { LinkSet } = require("./links");
 const { SourceRepos } = require("./repos");
 const { EmbedSet } = require("./embeds");
+const { LuaChecker } = require("./lua");
 const path = require("path");
 
 class Context {
@@ -40,6 +41,9 @@ class Context {
     return this._embeds || (this._embeds = new EmbedSet({ addonsDir: requireAddons(this.config), embeds: this.config.embeds,
       repos: this.repos, recordFile: path.join(this.config.store, "embeds.json") }));
   }
+
+  // The Lua syntax check, or null when the config names no Elune.
+  get lua() { return this.config.elune ? this._lua || (this._lua = new LuaChecker(this.config.elune)) : null; }
 
   // Who is making a change: --source, else WAP_SOURCE.
   author(opts) {

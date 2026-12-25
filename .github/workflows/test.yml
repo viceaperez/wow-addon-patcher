@@ -13,3 +13,19 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+  elune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Elune
+        run: |
+          git clone -q --depth 1 --branch v4.0 https://github.com/meorawr/elune.git "$RUNNER_TEMP/elune"
+          cd "$RUNNER_TEMP/elune"
+          cmake --preset linux
+          cmake --build --preset linux --config Release --target lua
+      - run: node --test test/lua.test.js
+        env:
+          WAP_TEST_ELUNE: ${{ runner.temp }}/elune/build/linux/bin/Release/lua5.1

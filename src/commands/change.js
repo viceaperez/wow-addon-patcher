@@ -5,7 +5,7 @@ const { build } = require("../builder");
 const { WorkArea } = require("../work");
 const { carryOnto, record, keepLineEndings } = require("../patching");
 const { adaptDiff, eolOf, lineEndingChurn } = require("../eol");
-const { newHeader, logReminder } = require("./shared");
+const { newHeader, logReminder, warnLua } = require("./shared");
 
 // Warns when a migration mostly rewrites line endings (the safety net behind keepLineEndings and add's matching).
 function warnChurn(ctx, p, m) {
@@ -81,6 +81,7 @@ const capture = {
       const note = info.replacing ? `${new Date().toISOString().slice(0, 10)}: refreshed onto vendor ${p.meta.vendor.version} by ${ctx.author(opts)}` : undefined;
       const r = record(p, { base, tree, replacing: info.replacing, header, slug: opts.slug, note });
       warnChurn(ctx, p, r.migration);
+      warnLua(ctx, p, r.migration);
       let next = `deploy ${p.key} to put it in the game`;
       // The game still holds the files with the changed line breaks: write them back as recorded.
       if (fromGame && eolFixed.length) ctx.game.writeFrom(p, tree, eolFixed);
@@ -118,6 +119,7 @@ const add = {
       catch (e) { throw new Error(`the diff doesn't apply on the current build: ${e.message}`); }
       const r = record(p, { base, tree, header, slug: opts.slug });
       warnChurn(ctx, p, r.migration);
+      warnLua(ctx, p, r.migration);
       ctx.report(p.key, `${r.migration.id}: ${r.outcome}; deploy ${p.key} to put it in the game${logReminder(ctx, p)}`);
     });
   },
