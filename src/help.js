@@ -15,7 +15,7 @@ const HELP = {
   ] },
   doctor: { page: "Setup#checking-a-setup-doctor", text: [
     "Checks node, git, the config, the AddOns folder, toc suffixes, the vendor source, the store, every project",
-    "(repo, migrations, lock, edits not captured, last build, state in the game), links, repos, embeds and Elune.",
+    "(repo, migrations, lock, edits not captured, last build, state in the game), links, repos, embeds, Elune and test builds.",
     "Prints ok / WARN / ERROR per finding; exit code 1 only on errors. Changes nothing.",
   ] },
   status: { page: "Status-States", text: [
@@ -83,7 +83,14 @@ const HELP = {
     "--force     overwrite hand edits in the game;  --partial   deploy the migrations that apply when one fails",
     "--no-check  skip the Lua check",
   ] },
-  revert: { page: "Workflows#undo", text: ["Puts the stock files back and removes copied-in files. The migrations are kept: deploy puts them back."] },
+  testbuild: { page: "Own-Addons-and-Libraries#test-builds-of-your-own-addon-testbuild", text: [
+    "Builds an addon you develop from its repo's working tree, with the BigWigs packager, and puts it in the game in",
+    "place of the installed release. Uncommitted edits are included; files git doesn't know yet are not, and are named.",
+    "It is not a migration: revert ends it, and sync drops it once the addon's next release is installed.",
+    "--force     throw away edits made by hand in the game;  --no-check   skip the Lua check",
+  ] },
+  revert: { page: "Workflows#undo", text: ["Puts the stock files back and removes copied-in files. The migrations are kept: deploy puts them back.",
+    "Ends a test build: the release comes back, or the addon goes if it never had one. --force  even if it was edited."] },
   sync: { page: "After-an-Addon-Update", text: [
     "After the addon manager updated an addon: records the new stock files, re-applies the migrations, deploys.",
     "A migration that fails leaves that addon on stock (repair it with fix); one the author shipped is reported",

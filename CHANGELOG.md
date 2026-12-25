@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.12 (2026-12-25)
+- `testbuild <addon>`: package your own addon's working tree with the [BigWigs packager](https://github.com/BigWigsMods/packager)
+  (config: `packager`, `testBuilds`) and put it in the game in place of the release. It's a state of its own, not a
+  migration: `revert` ends it, `sync` drops it once the next release is installed, and `deploy` and `capture --from-game`
+  refuse while it's there. Works for an addon that was never released too. Versions get a `-test` suffix, and files git
+  doesn't know yet, which the packager leaves out, are named.
+- Fix: files with non-ASCII names were not deployed or reverted correctly.
+
 ## v1.11 (2026-12-25)
 - Lua syntax check with [Elune](https://github.com/meorawr/elune), the Lua 5.1 that follows the game client's. Name its
   interpreter in the config (`elune`) and `deploy` and `sync` stop, with file and line, when a file your migrations

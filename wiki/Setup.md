@@ -52,6 +52,7 @@ summary. It exits with 1 only when there's an error. It never changes anything.
 | vendor source | | CurseForge app file not found, or it knows no addons in this folder |
 | store | not writable | |
 | each project | damaged repo, unreadable migration, state in the game unreadable | not `built`, edits not captured in any session's checkout, a lock (in use or stale), failing migrations in the last build, an active migration that mostly rewrites line breaks |
+| test builds | an addon's repo or the packager not found | |
 | `elune` | set but can't run, or another Lua | |
 | links, repos, embeds | link target missing, repo or ref not found | link or embed not in its expected state |
 
@@ -111,6 +112,8 @@ notes are on GitHub.
 | `links` | optional addon folders to link into the game: `{ "MyAddon": "C:/src/MyAddon" }` (see [Your own addons and libraries](Own-Addons-and-Libraries)) |
 | `repos` | optional git repos to copy files from at a chosen ref: `{ "MyLib": { "path": "C:/src/MyLib", "ref": "main" } }` |
 | `embeds` | optional copies of a repo's files in AddOns: `{ "MyAddon/Libs/MyLib-1.0": "MyLib:MyLib-1.0" }`, or `{ "repo", "path", "ref" }` to pin one copy to another ref |
+| `testBuilds` | optional repos of your own addons, for [`testbuild`](Own-Addons-and-Libraries#test-builds-of-your-own-addon-testbuild): `{ "MyAddon": "C:/src/MyAddon" }` |
+| `packager` | the `release.sh` of the BigWigs packager, which builds them |
 
 ## Environment
 | Variable | |

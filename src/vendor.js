@@ -9,7 +9,11 @@ class Vendor {
     this.addonsDir = addonsDir;
     this.tocSuffixes = tocSuffixes;
   }
-  entryFor(project) { return project.meta.project ? this.source.byProject(project.meta.project.id) : null; }
+  // An addon that only had test builds has no project id yet: its folder finds its first release.
+  entryFor(project) {
+    if (project.meta.project) return this.source.byProject(project.meta.project.id);
+    return project.unreleased ? this.source.byFolder(project.mainFolder) : null;
+  }
 
   // What is installed now: version (from the target client's toc), every toc's version, and the manager's file.
   installed(project) {
@@ -21,7 +25,11 @@ class Vendor {
 
   // A different file than the recorded vendor snapshot is installed.
   isNewInstalled(project) {
-    const v = project.meta.vendor || {}, now = this.installed(project);
+    if (project.unreleased) return !!this.entryFor(project);
+    const v = project.meta.vendor, now = this.installed(project), test = project.testBuild;
+    // A test build changes the tocs' versions itself: only the addon manager's file, or a third version, counts.
+    if (test && v.fileId && now.fileId) return v.fileId !== now.fileId;
+    if (test && Object.keys({ ...now.tocs, ...test.tocs }).every(t => now.tocs[t] === test.tocs[t])) return false;
     if (v.fileId && now.fileId && v.fileId !== now.fileId) return true;
     if (v.tocs) return Object.keys({ ...now.tocs, ...v.tocs }).some(t => now.tocs[t] !== v.tocs[t]);
     return !!(v.version && now.version !== "unknown" && now.version !== v.version);

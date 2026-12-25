@@ -13,9 +13,10 @@ const status = {
       const links = Object.entries(ctx.game.links(p)).map(([f, t]) => `${f} -> ${t}`);
       const held = [...new Set(Object.values(ctx.game.repoCopies(p)).map(c => `${c.repo} ${c.ref} @ ${c.commit.slice(0, 7)}`))];
       const st = ctx.game.state(p);
-      ctx.report(p.key, `${st} | vendor ${p.meta.vendor ? p.meta.vendor.version : "?"} | ${active} active of ${all.length} migrations${problems}` +
+      const test = p.testBuild;
+      ctx.report(p.key, `${st} |${test ? ` test build ${test.version} |` : ""} vendor ${p.meta.vendor ? p.meta.vendor.version : "none yet"} | ${active} active of ${all.length} migrations${problems}` +
         (links.length ? ` | linked: ${links.join(", ")}` : "") + (held.length ? ` | copies from ${held.join(", ")}` : ""),
-        { kind: "project", state: st, vendor: p.meta.vendor ? p.meta.vendor.version : null, active, total: all.length,
+        { kind: "project", state: st, testBuild: test ? test.version : null, vendor: p.meta.vendor ? p.meta.vendor.version : null, active, total: all.length,
           problems: fresh ? bs.problems : [], links: ctx.game.links(p), copies: ctx.game.repoCopies(p) });
     }
     // The config's linked folders, when no project was named.

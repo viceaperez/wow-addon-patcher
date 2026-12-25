@@ -8,6 +8,7 @@ const { LINK_STATES } = require("./links");
 const { EMBED_STATES } = require("./embeds");
 const { tocSuffixStats } = require("./discover");
 const { lineEndingChurn } = require("./eol");
+const { findBash } = require("./packager");
 
 const MIN_NODE = 20, MIN_GIT = [2, 25];
 const ok = (name, msg) => ({ name, level: "ok", msg });
@@ -114,9 +115,9 @@ function checkProject(ctx, p) {
     out.push(warn(p.key, `last build: ${bs.problems.map(x => `${x.id} ${x.outcome}`).join(", ")}`));
   try {
     const st = ctx.game.state(p);
-    if (![STATES.BUILT, STATES.STOCK_ONLY].includes(st)) out.push(warn(p.key, st));
+    if (![STATES.BUILT, STATES.STOCK_ONLY, STATES.TEST_BUILD].includes(st)) out.push(warn(p.key, st));
   } catch (e) { out.push(error(p.key, `state in the game can't be read: ${e.message.split("\n")[0]}`)); }
-  return out.length ? out : [ok(p.key, "built")];
+  return out.length ? out : [ok(p.key, p.testBuild ? `test build ${p.testBuild.version}` : "built")];
 }
 
 function checkProjects(ctx) {
@@ -150,7 +151,16 @@ function checkEmbeds(ctx) {
   });
 }
 
-const CHECKS = [checkNode, checkGit, checkConfig, checkTocSuffixes, checkVendorSource, checkStore, checkElune, checkProjects, checkLinks, checkRepos, checkEmbeds];
+function checkTestBuilds(ctx) {
+  const c = ctx.config, names = Object.keys(c.testBuilds);
+  if (!names.length) return [];
+  const out = names.filter(n => !fs.existsSync(path.join(c.testBuilds[n], ".git"))).map(n => error(n, `test builds: not a git repo: ${c.testBuilds[n]}`));
+  if (!c.packager || !fs.existsSync(c.packager)) out.push(error("packager", c.packager ? `not found: ${c.packager}` : 'not set: "packager" in the config, for test builds'));
+  else { findBash(); out.push(ok("packager", c.packager)); }
+  return out;
+}
+
+const CHECKS = [checkNode, checkGit, checkConfig, checkTocSuffixes, checkVendorSource, checkStore, checkElune, checkProjects, checkLinks, checkRepos, checkEmbeds, checkTestBuilds];
 
 // Runs every check; one that throws becomes an error finding instead of stopping the rest.
 function runChecks(ctx, checks = CHECKS) {

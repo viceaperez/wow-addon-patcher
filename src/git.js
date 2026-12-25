@@ -41,7 +41,7 @@ class Git {
   }
   blob(ref, file) { return this.try(["cat-file", "blob", `${ref}:${file}`], { buffer: true }); }
   diffNames(a, b) {
-    return a && b ? this.run(["diff-tree", "-r", "--name-only", "--no-renames", a, b]).split("\n").filter(Boolean) : [];
+    return a && b ? this.run(["diff-tree", "-r", "-z", "--name-only", "--no-renames", a, b]).split("\0").filter(Boolean) : [];
   }
   // Byte-exact patch between two trees (binary-safe, full blob ids so it can be applied with --3way later).
   diff(a, b, o = {}) {

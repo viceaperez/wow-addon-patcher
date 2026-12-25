@@ -20,7 +20,8 @@ notices when the author has shipped the fix and the patch is no longer needed.
   edits made there by hand are detected, never silently overwritten.
 - Knows which project and file the **CurseForge app** installed for each folder.
 - Also puts **your own addons** into the game as links to their repos, and copies the libraries you develop at a
-  chosen commit instead of whatever their working tree holds.
+  chosen commit instead of whatever their working tree holds. Test builds of them come from the BigWigs packager.
+- Checks your patches' **Lua syntax** with Elune before they reach the game.
 
 ## Setup
 Requires Node.js 20+ and git. No dependencies.

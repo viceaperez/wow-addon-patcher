@@ -11,6 +11,7 @@ const STATES = {
   STOCK: "stock (deploy)", OLDER: "older build (deploy)", NEW_VERSION: "new version (sync)",
   CHANGED: "changed in game (capture --from-game, or deploy --force)",
   COPIES_OUTDATED: "built, copies outdated (deploy)",
+  TEST_BUILD: "test build (revert ends it)", TEST_CHANGED: "test build, changed in game (testbuild --force, or revert --force)",
 };
 const DEPLOYABLE = new Set([STATES.BUILT, STATES.COPIES_MISSING, STATES.COPIES_OUTDATED, STATES.STOCK_ONLY, STATES.STOCK, STATES.OLDER]);
 
@@ -60,7 +61,8 @@ class GameFolder {
   state(project) {
     const folders = this.folders(project);
     if (!folders.length) return STATES.NOT_INSTALLED;
-    const git = project.git, t = this.tree(project);
+    const git = project.git, t = this.tree(project), test = project.testBuild;
+    if (test && t === git.tree("refs/testbuild")) return STATES.TEST_BUILD;
     if (t === git.tree("refs/heads/build")) {
       if (t === git.tree("refs/heads/vendor")) return STATES.STOCK_ONLY;
       const copies = project.migrations.activeCopies();
@@ -70,7 +72,7 @@ class GameFolder {
     if (t === git.tree("refs/heads/vendor")) return STATES.STOCK;
     if (t === git.tree("refs/deployed")) return STATES.OLDER;
     if (this.vendor.isNewInstalled(project)) return STATES.NEW_VERSION;
-    return STATES.CHANGED;
+    return test ? STATES.TEST_CHANGED : STATES.CHANGED;
   }
 
   // Makes the game hold the build. Only files some migration changes (now or at the last deploy) are written.
@@ -104,6 +106,62 @@ class GameFolder {
     return files.size;
   }
 
+  // The state, after forgetting a test build that is no longer there (the release was reinstalled over it, or removed).
+  settle(project) {
+    const st = this.state(project);
+    if (project.testBuild && ![STATES.TEST_BUILD, STATES.TEST_CHANGED, STATES.NEW_VERSION].includes(st)) project.setTestBuild(null);
+    return st;
+  }
+
+  // Makes the game hold exactly the package <pkg> (see packager.js) instead of the build. Returns the files changed.
+  installTestBuild(project, pkg, { force = false } = {}) {
+    const st = this.settle(project), git = project.git;
+    if (st === STATES.NEW_VERSION) throw new Error(`${project.key} has a new release in the game: sync it first`);
+    if (!force && [STATES.CHANGED, STATES.TEST_CHANGED].includes(st)) throw new Error(`${project.key} was changed in the game by hand: --force throws those edits away`);
+    const linked = Object.keys(this.links(project));
+    if (linked.length) throw new Error(`${linked.join(", ")} is a link: a test build would write into the folder it points to`);
+    const foreign = pkg.folders.filter(f => !project.folders.includes(f) && fs.existsSync(path.join(this.dir, f)));
+    if (foreign.length) throw new Error(`the package has the folder ${foreign.join(", ")}, which another addon already has in the game`);
+    for (const t of project.copyTargets()) this.removeCopy(t);
+    const before = this.tree(project);
+    project.setState("copies", {});
+    project.setState("copy-targets", []);
+    // Recorded before writing, so a run that's cut short reads as a changed test build, not as hand edits.
+    project.setTestBuild({ version: pkg.version, tocs: pkg.tocs, folders: pkg.folders, at: new Date().toISOString() });
+    const tree = git.withIndex(env => {
+      git.run(["-c", "core.fileMode=false", "add", "-A", "-f", "--", "."], { env, workTree: pkg.dir });
+      return git.run(["write-tree"], { env });
+    });
+    git.updateRef("refs/testbuild", git.commitTree(tree, [], `${project.key} test build ${pkg.version}`));
+    const files = git.diffNames(before, tree);
+    this.writeFrom(project, tree, files, pkg.dir);
+    // What the game folder reads as from here on (ignore rules on this machine may hide a file).
+    git.updateRef("refs/testbuild", git.commitTree(this.tree(project), [], `${project.key} test build ${pkg.version}`));
+    return files.length;
+  }
+
+  // Puts the stock files back in place of a test build (none, for an addon that was never released).
+  revertTestBuild(project, { force = false } = {}) {
+    const st = this.state(project), git = project.git;
+    if (st === STATES.NEW_VERSION) throw new Error(`${project.key} has a new release in the game: sync drops the test build`);
+    if (st === STATES.TEST_CHANGED && !force) throw new Error("the test build was changed in the game by hand: --force throws those edits away");
+    const vendor = git.rev("refs/heads/vendor"), files = git.diffNames(this.tree(project), vendor);
+    this.writeFrom(project, vendor, files);
+    git.updateRef("refs/deployed", vendor);
+    project.setTestBuild(null);
+    return files.length;
+  }
+
+  // Forgets a test build that a release was installed over; <released>: the release's folders. Folders only the test
+  // build had are removed, unless they were edited.
+  dropTestBuild(project, released) {
+    const git = project.git, test = project.testBuild, now = this.tree(project);
+    for (const f of test.folders.filter(x => !released.includes(x)))
+      if (git.rev(`${now}:${f}`) && git.rev(`${now}:${f}`) === git.rev(`refs/testbuild:${f}`)) fs.rmSync(path.join(this.dir, f), { recursive: true, force: true });
+    project.setTestBuild(null);
+    return test.version;
+  }
+
   // Records what the game holds now as the deployed state (after edits captured straight from it).
   markDeployed(project, message) {
     const git = project.git, t = this.tree(project);
@@ -112,12 +170,22 @@ class GameFolder {
     return false;
   }
 
-  writeFrom(project, ref, files) {
+  // dir: a folder that holds the same files as <ref>, quicker to read from.
+  writeFrom(project, ref, files, dir = null) {
     for (const f of files) {
-      const target = path.join(this.dir, f), blob = project.git.blob(ref, f);
-      if (blob === null) { fs.rmSync(target, { force: true }); continue; }
+      const target = path.join(this.dir, f), from = dir && path.join(dir, f);
+      const blob = !dir ? project.git.blob(ref, f) : fs.existsSync(from) ? fs.readFileSync(from) : null;
+      if (blob === null) { fs.rmSync(target, { force: true }); this.pruneEmpty(path.dirname(target)); continue; }
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, blob);
+    }
+  }
+  // Removes <dir> and the folders above it, inside AddOns, that are empty.
+  pruneEmpty(dir) {
+    for (let d = dir; path.relative(this.dir, d) && !path.relative(this.dir, d).startsWith(".."); d = path.dirname(d)) {
+      if (!fs.existsSync(d)) continue;
+      if (fs.lstatSync(d).isSymbolicLink() || fs.readdirSync(d).length) break;
+      fs.rmdirSync(d);
     }
   }
   // What the deployed repo copies hold: { dst: { repo, ref, commit, tree } } (plain-path copies aren't recorded).

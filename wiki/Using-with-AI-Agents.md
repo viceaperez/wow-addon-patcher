@@ -152,10 +152,9 @@ Use `--copy "<repo>:<path> -> <Addon>/<path>"` (a repo from the config, at its r
 game then never runs uncommitted work, and `status` can tell when the copy is outdated.
 
 ### Test an unreleased build of the person's own released addon
-Adopt the installed release. Then, per test build:
-1. `set status=dropped` on the previous "Test build" migration.
-2. `edit`, replace `work/<Folder>` with the working tree as the packager ships it, `capture --title "Test build <version>"`, `deploy`.
-3. After the real release arrives: drop the test build, then `sync`.
+`testbuild <addon>`, ask the person to `/reload` (or restart the game when files were added) and test, then
+`revert <addon>`. Look for `left out` in the output: those files need a `git add` in the addon's repo. Make changes in
+that repo, never in the game folder, and never record a test build as a migration.
 
 ## Working alongside other agents
 - **Locks** cover one project for the length of one command. They don't cover a whole edit-capture session.
