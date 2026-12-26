@@ -52,6 +52,8 @@ const capture = {
   run(ctx, [name], opts) {
     ctx.each(ctx.store.pick([name]), p => {
       const fromGame = !!opts["from-game"];
+      if (fromGame) ctx.game.settle(p);
+      if (fromGame && p.testBuild) throw new Error("the game holds a test build: make the change in the addon's own repo");
       const work = new WorkArea(p, ctx.config.session);
       const info = (!fromGame && work.info()) || { base: null, replacing: null };
       if (!info.replacing && !opts.title) throw new Error("--title is required (one line: what and why)");

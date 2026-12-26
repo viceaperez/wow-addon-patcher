@@ -775,3 +775,15 @@ test("line endings: a CRLF file saved as LF (sed -i, an editor) still makes a on
   ok(f.run("set", "Foo", "lf-on-purpose", "status=dropped"));
   assert.doesNotMatch(f.run("doctor").out, /lf-on-purpose/, "only active migrations are checked");
 });
+
+test("a file with a non-ASCII name is deployed and reverted like any other", t => {
+  const f = setup(t);
+  ok(f.run("edit", "Foo"));
+  fs.writeFileSync(f.work("Foo/Añadido.lua"), "local n = 1\n");
+  ok(f.run("capture", "Foo", "--title", "New file"));
+  ok(f.run("deploy", "Foo"), /deployed \(1 files\)/);
+  assert.equal(f.read("Foo/Añadido.lua"), "local n = 1\n");
+  ok(f.run("status", "Foo"), /Foo +built/);
+  ok(f.run("revert", "Foo"));
+  assert.ok(!fs.existsSync(f.path("Foo/Añadido.lua")));
+});

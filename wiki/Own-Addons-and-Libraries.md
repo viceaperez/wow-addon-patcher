@@ -35,13 +35,30 @@ Then every copy in the game comes from the same commit.
 If the copy lands inside your own addon's repo through a link, git-ignore it there. A copy edited by hand is never
 overwritten unless you pass `--force`, and even then it is moved aside as `<name>.wap-old-<time>`.
 
-### Test builds of an addon you release elsewhere
-If your addon is installed by an addon manager (so the installed copy is a release), adopt it like any other addon. A
-test build of unreleased work is then one migration on top of the release:
-1. Drop the previous test build: `set <project> <id> status=dropped`.
-2. `edit <project>`, then replace `work/<Folder>` with your working tree as your packager would ship it (ignored files
-   out, version tokens filled in).
-3. `capture --title "Test build <version>" --source me`, then `deploy`.
-4. When the real release arrives, drop the test build and `sync`.
+### Test builds of your own addon (`testbuild`)
+Try unreleased work in the game as your release would ship it, with the
+[BigWigs packager](https://github.com/BigWigsMods/packager): ignored files out, folders moved, version tokens filled in.
+Clone the packager, then name its script and your addons' repos in the config:
+```json
+"packager": "C:/src/packager/release.sh",
+"testBuilds": { "MyAddon": "C:/src/MyAddon" }
+```
+The name is the addon's main folder in AddOns.
+```
+wow-addon-patcher testbuild MyAddon   # package the working tree, put it in the game
+wow-addon-patcher revert MyAddon      # end it: the release is back
+```
+- **Uncommitted edits are included.** Files git doesn't know yet are not (the packager skips them): the command names
+  them, and `git add` is enough to include them.
+- Nothing is uploaded, and no zip is made. Libraries listed as `externals` in `.pkgmeta` are fetched each time.
+- The version in the `.toc` files gets a `-test` suffix, so the game shows which one is running.
+- **It isn't a migration.** It replaces the whole addon, your patches to it included, and is never re-applied. Run
+  `testbuild` again for the next one. After `revert`, `deploy` puts your migrations back.
+- **When the next release is installed**, `sync` drops the test build and carries on as after any update.
+- An addon you installed from a release must be adopted first, so there's something to go back to. An addon that was never
+  released needs nothing: `revert` removes it, and once its first release is installed `sync` starts managing that.
+- A linked folder is refused: the game already runs your repo there, and a test build would write into it.
+- With `elune` set, all of the package's Lua is [checked](Setup#checking-lua-before-a-deploy-elune) first.
 
-A small script in your workspace can do steps 1–3.
+The packager needs bash 4.3 or later. On Windows the tool uses the Git Bash that comes with git; macOS ships an older
+bash, so install a newer one.

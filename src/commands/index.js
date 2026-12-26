@@ -9,6 +9,7 @@ const commands = [
   ...require("./adopt"),
   ...require("./links"),
   ...require("./embeds"),
+  ...require("./testbuild"),
 ];
 
 module.exports = Object.fromEntries(commands.map(c => [c.name, c]));

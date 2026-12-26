@@ -27,7 +27,8 @@ class Project {
   workName(session) { return session ? `work-${String(session).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 48)}` : "work"; }
   // Every AddOns path a migration declares as a copy, plus the ones the last deploy wrote (a Copy line may be gone
   // since): never part of a snapshot of the game, and removed again when no active migration wants them.
-  copyTargets() { return [...new Set([...this.migrations.copyTargets(), ...(this.state("copy-targets") || [])])]; }
+  // A test build has no copies: all its files are its own.
+  copyTargets() { return this.testBuild ? [] : [...new Set([...this.migrations.copyTargets(), ...(this.state("copy-targets") || [])])]; }
   // Every scratch checkout that exists: [{ name, dir }].
   workAreas() {
     return fs.existsSync(this.dir) ? fs.readdirSync(this.dir).filter(n => (n === "work" || n.startsWith("work-")) && fs.statSync(path.join(this.dir, n)).isDirectory())
@@ -39,7 +40,15 @@ class Project {
     delete meta.curseforge;
     return meta;
   }
-  get folders() { return this.meta.folders; }
+  // { version, tocs, folders, at } while a test build (refs/testbuild) replaces the addon in the game, else null.
+  get testBuild() { return this.state("test-build"); }
+  setTestBuild(info) {
+    if (info) this.setState("test-build", info);
+    else fs.rmSync(path.join(this.dir, "test-build.json"), { force: true });
+  }
+  // Only ever installed as test builds: there's no stock version yet.
+  get unreleased() { return !this.meta.vendor; }
+  get folders() { const t = this.testBuild; return t ? [...new Set([...this.meta.folders, ...t.folders])] : this.meta.folders; }
   get mainFolder() { return this.meta.folders[0]; }
   save() { writeJSON(this.metaFile, this.meta); }
 
@@ -90,6 +99,14 @@ class ProjectStore {
       folders, doc: doc || null, vendor: null, vendorHistory: [],
     });
     return new Project(dir);
+  }
+  // A project for an addon that has no release yet: its stock version is empty.
+  createUnreleased(key) {
+    const p = this.create(key, { folders: [key], entry: null });
+    const git = p.git, tree = git.run(["mktree"], { input: "" });
+    const empty = git.commitTree(tree, [], `${key}: not released yet`);
+    for (const ref of ["refs/heads/vendor", "refs/heads/build", "refs/deployed"]) git.updateRef(ref, empty);
+    return p;
   }
   remove(key) { fs.rmSync(path.join(this.dir, key), { recursive: true, force: true }); }
 }

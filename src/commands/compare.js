@@ -24,6 +24,7 @@ function sides(ctx, p, opts) {
     if (!git.rev("refs/heads/vendor~1")) throw new Error(`${p.key} has only one stock version: no update to compare`);
     return [git.tree("refs/heads/vendor~1"), git.tree("refs/heads/vendor"), "what the last update changed in the stock files"];
   }
+  if (opts.game && p.testBuild) return [git.tree("refs/testbuild"), ctx.game.tree(p), "what differs in the game from the test build"];
   if (opts.game) return [git.tree("refs/deployed") || git.tree("refs/heads/build"), ctx.game.tree(p), "what differs in the game from the last deploy"];
   return [git.tree("refs/heads/vendor"), git.tree("refs/heads/build"), "what the active migrations change in the stock files"];
 }

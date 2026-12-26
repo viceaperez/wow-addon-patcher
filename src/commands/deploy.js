@@ -32,6 +32,8 @@ const deploy = {
   summary: "build, then write the changed files into the game and copy files in",
   run(ctx, args, opts) {
     ctx.each(ctx.store.pick(args), p => {
+      ctx.game.settle(p);
+      if (p.testBuild) { ctx.report(p.key, `${args.length ? "NOT deployed" : "skipped"}: a test build is in the game (revert ${p.key} first)`); return; }
       const r = build(p);
       if (!r.complete && !opts.partial) {
         logResults(ctx, p, r.results);
@@ -47,9 +49,15 @@ const deploy = {
 };
 
 const revert = {
-  name: "revert", usage: "revert [<project>...]", summary: "put the stock files back, remove copied-in files",
-  run(ctx, args) {
-    ctx.each(ctx.store.pick(args), p => ctx.report(p.key, `stock files back (${ctx.game.revert(p)} files)`));
+  name: "revert", usage: "revert [<project>...] [--force]", summary: "put the stock files back, remove copied-in files; ends a test build",
+  run(ctx, args, opts) {
+    ctx.each(ctx.store.pick(args), p => {
+      ctx.game.settle(p);
+      if (!p.testBuild) { ctx.report(p.key, `stock files back (${ctx.game.revert(p)} files)`); return; }
+      const n = ctx.game.revertTestBuild(p, { force: !!opts.force }), migrations = p.migrations.all();
+      if (p.unreleased && !migrations.length) { ctx.store.remove(p.key); ctx.report(p.key, `test build removed (${n} files)`); return; }
+      ctx.report(p.key, `test build removed, stock files back (${n} files)${migrations.some(m => m.active) ? `; deploy ${p.key} puts your migrations back` : ""}`);
+    });
   },
 };
 
@@ -63,7 +71,8 @@ const sync = {
     if (opts.accept && !args.length) throw new Error("sync --accept takes the game's files as stock: name the projects (sync <project> --accept)");
     if (opts.version === true) throw new Error("--version needs a label");
     ctx.each(ctx.store.pick(args), p => {
-      const st = ctx.game.state(p);
+      const st = ctx.game.settle(p);
+      if (st === STATES.TEST_BUILD) { ctx.report(p.key, "test build in the game, no new release: left as it is"); return; }
       if (st === STATES.BUILT || st === STATES.STOCK_ONLY) { ctx.report(p.key, "up to date"); return; }
       if ([STATES.COPIES_MISSING, STATES.STOCK, STATES.OLDER].includes(st)) {
         build(p);
@@ -71,9 +80,9 @@ const sync = {
         if (stop) { ctx.report(p.key, `was "${st}": NOT deployed: ${stop}`); return; }
         ctx.game.deploy(p); ctx.report(p.key, `was "${st}": deployed`); return;
       }
-      const accepting = opts.accept && st === STATES.CHANGED;
+      const accepting = opts.accept && [STATES.CHANGED, STATES.TEST_CHANGED].includes(st);
       if (st !== STATES.NEW_VERSION && !accepting) {
-        ctx.report(p.key, st === STATES.CHANGED ? `${st}: check by hand (if it's an update the tool couldn't recognise: sync ${p.key} --accept)` : `${st}: check by hand`);
+        ctx.report(p.key, [STATES.CHANGED, STATES.TEST_CHANGED].includes(st) ? `${st}: check by hand (if it's an update the tool couldn't recognise: sync ${p.key} --accept)` : `${st}: check by hand`);
         return;
       }
       const entry = ctx.vendor.entryFor(p);
@@ -81,7 +90,9 @@ const sync = {
         // The package may have gained or lost folders; the main one stays first.
         const installed = entry.folders.filter(f => fs.existsSync(path.join(ctx.game.dir, f)));
         p.meta.folders = [p.mainFolder, ...installed.filter(f => f !== p.mainFolder)];
+        if (!p.meta.project) p.meta.project = { source: ctx.source.name, id: entry.projectId, url: entry.url };
       }
+      if (p.testBuild) ctx.report(p.key, `test build ${ctx.game.dropTestBuild(p, p.meta.folders)} dropped: a release was installed over it`);
       const info = ctx.vendor.installed(p);
       if (typeof opts.version === "string") info.version = opts.version;
       if (accepting) ctx.report(p.key, `accepted what the game holds as the new stock version (${info.version})`);

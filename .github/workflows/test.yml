@@ -29,3 +29,17 @@ jobs:
       - run: node --test test/lua.test.js
         env:
           WAP_TEST_ELUNE: ${{ runner.temp }}/elune/build/linux/bin/Release/lua5.1
+  packager:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git -c core.autocrlf=false clone -q --depth 1 https://github.com/BigWigsMods/packager.git .packager
+      - run: node --test test/testbuild.test.js
+        env:
+          WAP_TEST_PACKAGER: ${{ github.workspace }}/.packager/release.sh

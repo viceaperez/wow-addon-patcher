@@ -20,7 +20,8 @@ command applies to all projects.
 | `set <project> <migration> key=value...` | change header fields: `status`, `upstream`, `title`; `note=` / `copy=` add a line, `note-=` / `copy-=` remove one |
 | `build [project...]` | rebuild and report each migration's outcome; doesn't touch the game |
 | `deploy [project...] [--partial] [--force] [--no-check]` | build, [check the Lua](Setup#checking-lua-before-a-deploy-elune), then make the game hold it; `--no-check` skips the check |
-| `revert [project...]` | stock files back, copies removed |
+| `testbuild <addon>... [--force] [--no-check]` | package your own addon's working tree and put it in the game until `revert` or its next release (see [Test builds](Own-Addons-and-Libraries#test-builds-of-your-own-addon-testbuild)) |
+| `revert [project...] [--force]` | stock files back, copies removed; ends a test build (`--force`: even one edited by hand in the game) |
 | `sync [project...] [--partial] [--accept [--version <label>]] [--no-check]` | after an update: new vendor snapshot, re-apply, deploy; `--accept` (named projects only) takes a "changed in game" folder as the new stock version |
 | `link [folder...] [--force]` / `unlink <folder>...` | make / remove the config's linked folders |
 | `embed [path...] [--ref r] [--force]` | write the config's embedded copies |
