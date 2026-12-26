@@ -52,10 +52,25 @@ summary. It exits with 1 only when there's an error. It never changes anything.
 | vendor source | | CurseForge app file not found, or it knows no addons in this folder |
 | store | not writable | |
 | each project | damaged repo, unreadable migration, state in the game unreadable | not `built`, edits not captured in any session's checkout, a lock (in use or stale), failing migrations in the last build, an active migration that mostly rewrites line breaks |
+| `elune` | set but can't run, or another Lua | |
 | links, repos, embeds | link target missing, repo or ref not found | link or embed not in its expected state |
 
 Run it after setting up, after an addon update, and whenever something looks wrong. In a script or CI job, treat
 exit code 1 as "fix the setup first".
+
+## Checking Lua before a deploy (`elune`)
+A typo in a patch otherwise shows up as an error in the game. With [Elune](https://github.com/meorawr/elune), a Lua 5.1
+that follows the game client's, the tool compiles the `.lua` files your migrations change (it never runs them) before they
+reach the game. Build or install Elune, then name its interpreter (`lua`, not `luac`) in the config:
+```json
+"elune": "C:/tools/elune/bin/lua.exe"
+```
+- `deploy` and `sync` stop and name the file and line. `--no-check` deploys anyway.
+- `build` reports it, and `capture` and `add` warn right after recording the migration.
+- A file the addon itself ships broken doesn't count, and neither do files copied in by `# Copy:` lines.
+- It finds syntax errors only: a misspelled function name or a nil value still needs a test in the game.
+
+Another Lua is refused, because later versions accept code the client doesn't.
 
 ## Backing up the store
 The store is the one thing you can't recreate: your migrations, and every stock version you've had. Keep it in a git
@@ -90,6 +105,7 @@ notes are on GitHub.
 | `root` | base folder for plain-path `# Copy:` sources (default: the config's folder); a source written `<repo>:<path>` comes from `repos` instead |
 | `tocSuffixes` | toc suffixes of your client, most specific first (`_Mainline`, `_Vanilla`, `_Cata`...); used to read the installed version |
 | `vendorSource` | `{ "type": "curseforge", "manifest": "<path to AddonGameInstance.json>" }` (by default it finds the CurseForge app's file on Windows), or `{ "type": "none" }` |
+| `elune` | optional path of Elune's Lua interpreter: turns on the [Lua check](#checking-lua-before-a-deploy-elune) |
 | `sessionEnv` | environment variables that identify the run making a change, recorded as `# Session:` in each migration (default `["WAP_SESSION"]`; first one set wins) |
 | `docTemplate` | optional notes file per project to remind you about, `{key}` replaced: `"notes/addons/{key}.md"` |
 | `links` | optional addon folders to link into the game: `{ "MyAddon": "C:/src/MyAddon" }` (see [Your own addons and libraries](Own-Addons-and-Libraries)) |
@@ -101,5 +117,6 @@ notes are on GitHub.
 |---|---|
 | `WAP_CONFIG` | the config file to use |
 | `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST` | override `addons`, `store`, the CurseForge manifest path |
+| `WAP_ELUNE` | overrides `elune` |
 | `WAP_SOURCE` | default for `--source` |
 | whatever `sessionEnv` names | recorded as `# Session:` |

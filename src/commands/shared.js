@@ -1,5 +1,6 @@
 "use strict";
 const { describe } = require("../builder");
+const { describeLua } = require("../lua");
 
 // Header of a new migration from the command line options.
 function newHeader(ctx, opts) {
@@ -21,4 +22,18 @@ function logReminder(ctx, project) {
   return doc ? `; log it in ${doc}` : "";
 }
 
-module.exports = { newHeader, logResults, logReminder };
+// Lua files the project's migrations changed that don't compile in the current build ([] without Elune configured).
+function luaProblems(ctx, project, files = null) {
+  const git = project.git, vendor = "refs/heads/vendor", built = "refs/heads/build";
+  return ctx.lua ? ctx.lua.checkTree(git, built, files || git.diffNames(git.rev(vendor), git.rev(built)), vendor) : [];
+}
+
+// Warns about a migration just written whose files don't compile; the migration is kept either way.
+function warnLua(ctx, project, migration) {
+  let bad;
+  try { bad = luaProblems(ctx, project, migration.files); }
+  catch (e) { ctx.report(project.key, `WARN: Lua not checked: ${e.message.split("\n")[0]}`); return; }
+  if (bad.length) ctx.report(project.key, `WARN: Lua syntax error: ${describeLua(bad)}`, { lua: bad });
+}
+
+module.exports = { newHeader, logResults, logReminder, luaProblems, warnLua };

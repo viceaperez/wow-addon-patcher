@@ -3,7 +3,16 @@
 const fs = require("fs"), path = require("path");
 const { build } = require("../builder");
 const { STATES } = require("../game");
-const { logResults, logReminder } = require("./shared");
+const { describeLua } = require("../lua");
+const { logResults, logReminder, luaProblems } = require("./shared");
+
+// The reason not to deploy the current build, or null: a file the migrations changed that doesn't compile.
+function luaStop(ctx, p, opts) {
+  const bad = opts["no-check"] ? [] : luaProblems(ctx, p);
+  if (!bad.length) return null;
+  ctx.attach(p.key, { lua: bad });
+  return `Lua syntax error: ${describeLua(bad)} (--no-check deploys anyway)`;
+}
 
 const buildCmd = {
   name: "build", usage: "build [<project>...]", summary: "rebuild and report each migration (the game is not touched)",
@@ -11,13 +20,15 @@ const buildCmd = {
     ctx.each(ctx.store.pick(args), p => {
       const r = build(p);
       logResults(ctx, p, r.results);
+      const bad = luaProblems(ctx, p);
+      if (bad.length) ctx.report(p.key, `FAILED Lua check: ${describeLua(bad)}`, { lua: bad });
       ctx.report(p.key, r.complete ? "build complete" : "build INCOMPLETE (see FAILED above)");
     });
   },
 };
 
 const deploy = {
-  name: "deploy", usage: "deploy [<project>...] [--partial] [--force]",
+  name: "deploy", usage: "deploy [<project>...] [--partial] [--force] [--no-check]",
   summary: "build, then write the changed files into the game and copy files in",
   run(ctx, args, opts) {
     ctx.each(ctx.store.pick(args), p => {
@@ -27,6 +38,8 @@ const deploy = {
         ctx.report(p.key, "NOT deployed: a migration failed (--partial deploys the rest)");
         return;
       }
+      const stop = luaStop(ctx, p, opts);
+      if (stop) { ctx.report(p.key, `NOT deployed: ${stop}`); return; }
       const n = ctx.game.deploy(p, { force: !!opts.force });
       ctx.report(p.key, `deployed (${n} files)${r.complete ? "" : " PARTIAL"}${logReminder(ctx, p)}`);
     });
@@ -44,7 +57,7 @@ const revert = {
 // --accept: for projects named, take a "changed in game" folder as the new stock version too (an update the tool
 // couldn't recognise: an addon installed by hand whose tocs carry no version). --version labels that version.
 const sync = {
-  name: "sync", usage: "sync [<project>...] [--partial] [--accept --version <label>]",
+  name: "sync", usage: "sync [<project>...] [--partial] [--accept --version <label>] [--no-check]",
   summary: "after an update: new vendor snapshot, re-apply, deploy; --accept takes a changed folder as the new stock",
   run(ctx, args, opts) {
     if (opts.accept && !args.length) throw new Error("sync --accept takes the game's files as stock: name the projects (sync <project> --accept)");
@@ -53,7 +66,10 @@ const sync = {
       const st = ctx.game.state(p);
       if (st === STATES.BUILT || st === STATES.STOCK_ONLY) { ctx.report(p.key, "up to date"); return; }
       if ([STATES.COPIES_MISSING, STATES.STOCK, STATES.OLDER].includes(st)) {
-        build(p); ctx.game.deploy(p); ctx.report(p.key, `was "${st}": deployed`); return;
+        build(p);
+        const stop = luaStop(ctx, p, opts);
+        if (stop) { ctx.report(p.key, `was "${st}": NOT deployed: ${stop}`); return; }
+        ctx.game.deploy(p); ctx.report(p.key, `was "${st}": deployed`); return;
       }
       const accepting = opts.accept && st === STATES.CHANGED;
       if (st !== STATES.NEW_VERSION && !accepting) {
@@ -74,6 +90,8 @@ const sync = {
       const r = build(p);
       logResults(ctx, p, r.results);
       if (!r.complete && !opts.partial) { ctx.report(p.key, `vendor ${info.version} recorded; NOT deployed, a migration failed (repair: fix): the game runs stock`); return; }
+      const stop = luaStop(ctx, p, opts);
+      if (stop) { ctx.report(p.key, `vendor ${info.version} recorded; NOT deployed: ${stop}: the game runs stock`); return; }
       ctx.game.deploy(p);
       ctx.report(p.key, `vendor ${info.version} recorded, migrations re-applied, deployed${r.complete ? "" : " PARTIAL"}${logReminder(ctx, p)}`);
     });

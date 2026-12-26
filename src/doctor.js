@@ -78,6 +78,12 @@ function checkStore(ctx) {
   return [ok("store", `${dir} (${ctx.store.list().length} projects; ${git})`)];
 }
 
+function checkElune(ctx) {
+  if (!ctx.lua) return [ok("elune", "not set: Lua files aren't checked before a deploy")];
+  ctx.lua.check([]); // throws when it can't run or is another Lua
+  return [ok("elune", ctx.config.elune.join(" "))];
+}
+
 // One project: its repo, migration files, lock, uncaptured edits, last build and state in the game.
 function checkProject(ctx, p) {
   const out = [];
@@ -144,7 +150,7 @@ function checkEmbeds(ctx) {
   });
 }
 
-const CHECKS = [checkNode, checkGit, checkConfig, checkTocSuffixes, checkVendorSource, checkStore, checkProjects, checkLinks, checkRepos, checkEmbeds];
+const CHECKS = [checkNode, checkGit, checkConfig, checkTocSuffixes, checkVendorSource, checkStore, checkElune, checkProjects, checkLinks, checkRepos, checkEmbeds];
 
 // Runs every check; one that throws becomes an error finding instead of stopping the rest.
 function runChecks(ctx, checks = CHECKS) {

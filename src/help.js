@@ -15,7 +15,7 @@ const HELP = {
   ] },
   doctor: { page: "Setup#checking-a-setup-doctor", text: [
     "Checks node, git, the config, the AddOns folder, toc suffixes, the vendor source, the store, every project",
-    "(repo, migrations, lock, edits not captured, last build, state in the game), links, repos and embeds.",
+    "(repo, migrations, lock, edits not captured, last build, state in the game), links, repos, embeds and Elune.",
     "Prints ok / WARN / ERROR per finding; exit code 1 only on errors. Changes nothing.",
   ] },
   status: { page: "Status-States", text: [
@@ -74,17 +74,20 @@ const HELP = {
     "Removes your scratch checkout. Refuses if it holds edits not captured yet, unless --force. Never touches",
     "another session's checkout.",
   ] },
-  build: { page: "Command-Reference", text: ["Rebuilds stock + active migrations and reports each migration's outcome. Doesn't touch the game."] },
+  build: { page: "Command-Reference", text: ["Rebuilds stock + active migrations and reports each migration's outcome, and Lua syntax errors when Elune is",
+    "configured. Doesn't touch the game."] },
   deploy: { page: "Workflows", text: [
     "Builds, then makes the game hold the build: writes only files some migration changes, copies files in, removes",
     "copies no migration wants any more. Refuses when the game was changed by hand.",
+    "With Elune configured, refuses when a file the migrations changed has a Lua syntax error.",
     "--force     overwrite hand edits in the game;  --partial   deploy the migrations that apply when one fails",
+    "--no-check  skip the Lua check",
   ] },
   revert: { page: "Workflows#undo", text: ["Puts the stock files back and removes copied-in files. The migrations are kept: deploy puts them back."] },
   sync: { page: "After-an-Addon-Update", text: [
     "After the addon manager updated an addon: records the new stock files, re-applies the migrations, deploys.",
     "A migration that fails leaves that addon on stock (repair it with fix); one the author shipped is reported",
-    "as ALREADY IN VENDOR. --partial deploys the rest anyway.",
+    "as ALREADY IN VENDOR. --partial deploys the rest anyway; --no-check skips the Lua check.",
     "--accept [--version <label>]   for projects named: take a folder that is \"changed in game\" as the new stock",
     "                               version (an update the tool can't recognise)",
   ] },

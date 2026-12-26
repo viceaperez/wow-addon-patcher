@@ -37,6 +37,8 @@ function loadConfig({ file, cwd = process.cwd(), env = process.env, allowMissing
     vendorSource: { type: "curseforge", ...(raw.vendorSource || {}), ...(env.WAP_MANIFEST ? { manifest: env.WAP_MANIFEST } : {}) },
     // toc file suffixes of the target client, most specific first (e.g. ["_Mainline"]); the plain .toc comes after them.
     tocSuffixes: raw.tocSuffixes || [],
+    // Elune's Lua interpreter, for the syntax check before a deploy: a path, a name on the PATH, or [path, ...arguments].
+    elune: [env.WAP_ELUNE || raw.elune || []].flat(),
     // Environment variables that identify the session or tool making a change (first one set wins).
     sessionEnv: raw.sessionEnv || ["WAP_SESSION"],
     // Optional per-project notes file to remind about, "{key}" replaced: e.g. "docs/addons/{key}.md".
@@ -66,6 +68,8 @@ function loadConfig({ file, cwd = process.cwd(), env = process.env, allowMissing
   if (raw.links !== undefined && (typeof raw.links !== "object" || raw.links === null || Array.isArray(raw.links) ||
       Object.values(raw.links).some(t => typeof t !== "string" || !t)))
     throw new Error(`"links" in ${FILE} must be an object: { "<AddOns folder>": "<folder elsewhere>" }`);
+  if (cfg.elune.some(v => typeof v !== "string" || !v)) throw new Error(`"elune" in ${FILE} must be the path of Elune's Lua interpreter`);
+  cfg.elune = cfg.elune.length ? [/[\\/]/.test(cfg.elune[0]) ? abs(cfg.elune[0]) : cfg.elune[0], ...cfg.elune.slice(1)] : null;
   if (cfg.vendorSource.manifest) cfg.vendorSource.manifest = abs(cfg.vendorSource.manifest);
   cfg.session = cfg.sessionEnv.map(v => env[v]).find(Boolean) || null;
   return cfg;

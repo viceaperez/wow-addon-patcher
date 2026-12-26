@@ -6,7 +6,7 @@ const { commandHelp, WIKI } = require("./help");
 
 const REPEATABLE = new Set(["copy", "note"]);
 // Flags that are on or off: they never take the next word as a value ("diff Foo --stat Foo/Core.lua", "sync --accept Foo").
-const SWITCHES = new Set(["help", "force", "partial", "from-game", "keep-eol", "json", "stat", "update", "game", "accept"]);
+const SWITCHES = new Set(["help", "force", "partial", "from-game", "keep-eol", "json", "stat", "update", "game", "accept", "no-check"]);
 
 function parseArgs(argv) {
   const args = [], opts = {};

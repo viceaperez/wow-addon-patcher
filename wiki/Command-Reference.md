@@ -19,15 +19,15 @@ command applies to all projects.
 | `discard <project> [--force]` | remove your scratch checkout; `--force` also throws away edits not captured yet |
 | `set <project> <migration> key=value...` | change header fields: `status`, `upstream`, `title`; `note=` / `copy=` add a line, `note-=` / `copy-=` remove one |
 | `build [project...]` | rebuild and report each migration's outcome; doesn't touch the game |
-| `deploy [project...] [--partial] [--force]` | build, then make the game hold it |
+| `deploy [project...] [--partial] [--force] [--no-check]` | build, [check the Lua](Setup#checking-lua-before-a-deploy-elune), then make the game hold it; `--no-check` skips the check |
 | `revert [project...]` | stock files back, copies removed |
-| `sync [project...] [--partial] [--accept [--version <label>]]` | after an update: new vendor snapshot, re-apply, deploy; `--accept` (named projects only) takes a "changed in game" folder as the new stock version |
+| `sync [project...] [--partial] [--accept [--version <label>]] [--no-check]` | after an update: new vendor snapshot, re-apply, deploy; `--accept` (named projects only) takes a "changed in game" folder as the new stock version |
 | `link [folder...] [--force]` / `unlink <folder>...` | make / remove the config's linked folders |
 | `embed [path...] [--ref r] [--force]` | write the config's embedded copies |
 | `help [command]` / `<command> --help` | every command's usage; with a command, its details and its wiki page |
 
 Global: `--config <file>`, `--json` (one JSON document instead of text: see
-[Using with AI agents](Using-with-AI-Agents#reading-results)). Environment: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_SOURCE`, plus
+[Using with AI agents](Using-with-AI-Agents#reading-results)). Environment: `WAP_CONFIG`, `WAP_ADDONS`, `WAP_STORE`, `WAP_MANIFEST`, `WAP_ELUNE`, `WAP_SOURCE`, plus
 whatever `sessionEnv` names (recorded as `# Session:`).
 
 **Output**: one line per project or folder, `<name padded to 24> <message>`. The exit code is 1 if any line is an
