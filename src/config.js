@@ -43,6 +43,8 @@ function loadConfig({ file, cwd = process.cwd(), env = process.env, allowMissing
     // the release.sh of BigWigsMods/packager.
     testBuilds: Object.fromEntries(Object.entries(raw.testBuilds || {}).map(([n, r]) => [n, abs(r)])),
     packager: abs(raw.packager),
+    // A command `watch` runs to tell the person what it did; a title and a text are added: [path, ...arguments].
+    notify: raw.notify ? [raw.notify].flat() : null,
     // Environment variables that identify the session or tool making a change (first one set wins).
     sessionEnv: raw.sessionEnv || ["WAP_SESSION"],
     // Optional per-project notes file to remind about, "{key}" replaced: e.g. "docs/addons/{key}.md".
@@ -72,6 +74,7 @@ function loadConfig({ file, cwd = process.cwd(), env = process.env, allowMissing
   if (raw.links !== undefined && (typeof raw.links !== "object" || raw.links === null || Array.isArray(raw.links) ||
       Object.values(raw.links).some(t => typeof t !== "string" || !t)))
     throw new Error(`"links" in ${FILE} must be an object: { "<AddOns folder>": "<folder elsewhere>" }`);
+  if (cfg.notify && cfg.notify.some(v => typeof v !== "string" || !v)) throw new Error(`"notify" in ${FILE} must be a command: "<path>" or ["<path>", "<argument>", ...]`);
   if (cfg.elune.some(v => typeof v !== "string" || !v)) throw new Error(`"elune" in ${FILE} must be the path of Elune's Lua interpreter`);
   cfg.elune = cfg.elune.length ? [/[\\/]/.test(cfg.elune[0]) ? abs(cfg.elune[0]) : cfg.elune[0], ...cfg.elune.slice(1)] : null;
   if (raw.testBuilds !== undefined && (!isMap(raw.testBuilds) || Object.values(raw.testBuilds).some(r => typeof r !== "string" || !r)))

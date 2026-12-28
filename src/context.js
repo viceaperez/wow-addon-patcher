@@ -14,7 +14,8 @@ const path = require("path");
 
 class Context {
   // json: print one JSON document at the end instead of text lines (--json). command: its name, for that document.
-  constructor({ config = loadConfig(), out = console.log, json = false, command = null } = {}) {
+  constructor({ config = loadConfig(), out = console.log, json = false, command = null, env = process.env } = {}) {
+    this.env = env;
     this.config = config;
     this.store = new ProjectStore(config.store);
     this.lines = [];
@@ -44,6 +45,14 @@ class Context {
 
   // The Lua syntax check, or null when the config names no Elune.
   get lua() { return this.config.elune ? this._lua || (this._lua = new LuaChecker(this.config.elune)) : null; }
+
+  // The same setup read anew: config file, store, the addon manager's list. Results are collected, not printed.
+  fresh() {
+    const config = this.config.file ? loadConfig({ file: this.config.file, cwd: this.config.cwd, env: this.env }) : this.config;
+    return new Context({ config, out: () => {}, json: true, command: this.command, env: this.env });
+  }
+  // The results so far, [name, message, data], which are then forgotten instead of printed.
+  takeResults() { const l = this.lines; this.lines = []; return l; }
 
   // Who is making a change: --source, else WAP_SOURCE.
   author(opts) {

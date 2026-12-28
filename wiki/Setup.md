@@ -53,6 +53,7 @@ summary. It exits with 1 only when there's an error. It never changes anything.
 | store | not writable | |
 | each project | damaged repo, unreadable migration, state in the game unreadable | not `built`, edits not captured in any session's checkout, a lock (in use or stale), failing migrations in the last build, an active migration that mostly rewrites line breaks |
 | test builds | an addon's repo or the packager not found | |
+| `watch` (once used) | | not running or in trouble, updates in the queue |
 | `elune` | set but can't run, or another Lua | |
 | links, repos, embeds | link target missing, repo or ref not found | link or embed not in its expected state |
 
@@ -87,6 +88,9 @@ work.json
 work-*.json
 vendor.git/worktrees/
 .lock
+watch.json
+watch.log
+watch.log.old
 ```
 Then commit and push it now and then (after captures, syncs and adopts). The scratch checkouts and locks are left out:
 they're rebuilt on demand. `doctor`'s store line says whether the store is in a git repo, and warns about one that
@@ -113,6 +117,7 @@ notes are on GitHub.
 | `repos` | optional git repos to copy files from at a chosen ref: `{ "MyLib": { "path": "C:/src/MyLib", "ref": "main" } }` |
 | `embeds` | optional copies of a repo's files in AddOns: `{ "MyAddon/Libs/MyLib-1.0": "MyLib:MyLib-1.0" }`, or `{ "repo", "path", "ref" }` to pin one copy to another ref |
 | `testBuilds` | optional repos of your own addons, for [`testbuild`](Own-Addons-and-Libraries#test-builds-of-your-own-addon-testbuild): `{ "MyAddon": "C:/src/MyAddon" }` |
+| `notify` | optional command that [`watch`](After-an-Addon-Update#letting-it-happen-by-itself-watch) runs with a title and a text: `["<path>", "<argument>"]` |
 | `packager` | the `release.sh` of the BigWigs packager, which builds them |
 
 ## Environment

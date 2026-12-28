@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.13 (2026-12-28)
+- `watch`: keeps running and syncs each managed addon by itself after the CurseForge app updated it, once its files have
+  stopped changing. Migrations that still apply go back into the game; one that doesn't, or a Lua syntax error, leaves that
+  addon on stock and queues it. Writes `watch.log` in the store and runs the config's `notify` command. `--once` catches up
+  and stops.
+- `queue`: the updates `watch` couldn't finish, and why. `doctor` says whether `watch` runs and what is queued.
+- Fix: two runs starting at the same moment could both get a project's lock.
+
 ## v1.12 (2026-12-25)
 - `testbuild <addon>`: package your own addon's working tree with the [BigWigs packager](https://github.com/BigWigsMods/packager)
   (config: `packager`, `testBuilds`) and put it in the game in place of the release. It's a state of its own, not a

@@ -58,12 +58,20 @@ class Project {
   // Commands that write take the project lock, so two runs can't rebuild one addon at the same time.
   lock(owner) {
     const f = path.join(this.dir, ".lock");
-    if (fs.existsSync(f)) {
-      const l = readJSON(f);
+    const mine = JSON.stringify({ pid: process.pid, time: Date.now(), owner: owner || null }) + "\n";
+    // Created in one step, so of two runs starting together only one gets it.
+    const take = () => { try { fs.writeFileSync(f, mine, { flag: "wx" }); return true; } catch (e) { if (e.code === "EEXIST") return false; throw e; } };
+    if (!take()) {
+      let l = { pid: 0, time: 0 };
+      try { l = readJSON(f); } catch {
+        // Being written this very moment, or just released; an old unreadable one is taken over below.
+        if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 5e3) throw new Error(`${this.key} is locked by another run`);
+      }
       let alive = true; try { process.kill(l.pid, 0); } catch { alive = false; }
       if (alive && Date.now() - l.time < 15 * 60e3) throw new Error(`${this.key} is locked by another run (pid ${l.pid}${l.owner ? `, ${l.owner}` : ""})`);
+      fs.rmSync(f, { force: true });
+      if (!take()) throw new Error(`${this.key} is locked by another run`);
     }
-    writeJSON(f, { pid: process.pid, time: Date.now(), owner: owner || null });
     return () => fs.rmSync(f, { force: true });
   }
 }
