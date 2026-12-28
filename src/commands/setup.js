@@ -7,7 +7,7 @@ const { findClients, tocSuffixStats, guessTocSuffixes } = require("../discover")
 const { runChecks } = require("../doctor");
 
 // What a git repo of the store leaves out: scratch checkouts (worktrees of each vendor.git) and run locks.
-const STORE_GITIGNORE = "# wow-addon-patcher: scratch checkouts and locks aren't part of a backup\nwork/\nwork-*/\nwork.json\nwork-*.json\nvendor.git/worktrees/\n.lock\n";
+const STORE_GITIGNORE = "# wow-addon-patcher: scratch checkouts and locks aren't part of a backup\nwork/\nwork-*/\nwork.json\nwork-*.json\nvendor.git/worktrees/\n.lock\nwatch.json\nwatch.log\nwatch.log.old\n";
 
 // Makes the store a git repo for backups (commit and push it to a private remote yourself). Leaves an existing repo be.
 function initStoreRepo(dir) {

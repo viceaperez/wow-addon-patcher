@@ -36,3 +36,33 @@ This records what the game holds as the new stock version, then re-applies the m
 sync. `--version` is optional (the label otherwise stays `unknown`). `--accept` only works on projects you name, and
 only on ones that are "changed in game". **Anything else changed in that folder becomes "stock" too**: if you also
 edited files there by hand, `capture --from-game` them first.
+
+### Letting it happen by itself (`watch`)
+`watch` does the routine above for you, unattended. It needs the CurseForge app as the vendor source.
+```
+wow-addon-patcher watch          # keeps running
+wow-addon-patcher watch --once   # deal with the updates there are, then stop
+wow-addon-patcher queue          # what it couldn't finish
+```
+- It looks at the app's list of installed addons every 10 seconds (`--interval`). When a managed addon has another file,
+  it waits until all its folders are there and nothing in them has changed for 60 seconds (`--settle`), so a half-installed
+  update is never recorded as stock. Updates made while it wasn't running are found when it starts.
+- Then it runs `sync` on that addon. **What still applies goes into the game without asking.**
+- When a migration no longer applies, or a changed file has a Lua syntax error, the addon stays on the new stock version
+  and goes into the queue with the reason. Repair it as above; it leaves the queue once it's built again. A migration
+  the author has shipped is queued too, to be checked and marked `upstreamed`.
+- Only a new file from the addon manager counts. Hand edits, test builds without a new release, and addons it doesn't
+  manage are left alone. An addon you put back to stock with `revert` gets its migrations again with its next update; set
+  them to `disabled` to prevent that.
+- A project another run is using is tried again until it's free.
+- A migration can apply cleanly and still be wrong for the author's new code. The message names the ones that had to be
+  merged: test those.
+
+It writes `<store>/watch.log`. To be told about each round, set `notify` in the config to a command; it gets a title and
+a text as its last two arguments:
+```json
+"notify": ["powershell", "-NoProfile", "-File", "C:/tools/toast.ps1"]
+```
+To have it always running on Windows, make a scheduled task that starts it when you sign in, for example with
+`conhost.exe --headless node <path to wow-addon-patcher.js> watch --config <config file>` as its action. `doctor` warns when
+it has been used here but isn't running.

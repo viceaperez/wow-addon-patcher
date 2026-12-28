@@ -6,7 +6,7 @@ const { commandHelp, WIKI } = require("./help");
 
 const REPEATABLE = new Set(["copy", "note"]);
 // Flags that are on or off: they never take the next word as a value ("diff Foo --stat Foo/Core.lua", "sync --accept Foo").
-const SWITCHES = new Set(["help", "force", "partial", "from-game", "keep-eol", "json", "stat", "update", "game", "accept", "no-check"]);
+const SWITCHES = new Set(["help", "force", "partial", "from-game", "keep-eol", "json", "stat", "update", "game", "accept", "no-check", "once"]);
 
 function parseArgs(argv) {
   const args = [], opts = {};
@@ -44,7 +44,7 @@ function main(argv, { out = console.log, env = process.env, cwd = process.cwd() 
   }
   let ctx;
   try {
-    ctx = new Context({ config: loadConfig({ file: opts.config, env, cwd, allowMissing: !!commands[name].createsConfig }), out, json: !!opts.json, command: name });
+    ctx = new Context({ config: loadConfig({ file: opts.config, env, cwd, allowMissing: !!commands[name].createsConfig }), out, json: !!opts.json, command: name, env });
     commands[name].run(ctx, args, opts);
   } catch (e) {
     if (!ctx) {

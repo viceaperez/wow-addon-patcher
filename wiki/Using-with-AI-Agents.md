@@ -156,6 +156,10 @@ game then never runs uncommitted work, and `status` can tell when the copy is ou
 `revert <addon>`. Look for `left out` in the output: those files need a `git add` in the addon's repo. Make changes in
 that repo, never in the game folder, and never record a test build as a migration.
 
+### Repair what `watch` couldn't
+Where `watch` runs, don't `sync` after updates yourself: look at `queue`. For each entry, follow
+[After an addon update](After-an-Addon-Update) from the repair step on. Never start a second `watch`.
+
 ## Working alongside other agents
 - **Locks** cover one project for the length of one command. They don't cover a whole edit-capture session.
   Another agent can capture between your `edit` and `capture`; the tool then carries your edit onto the new build

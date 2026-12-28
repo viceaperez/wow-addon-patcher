@@ -9,6 +9,8 @@ const { EMBED_STATES } = require("./embeds");
 const { tocSuffixStats } = require("./discover");
 const { lineEndingChurn } = require("./eol");
 const { findBash } = require("./packager");
+const { watchState } = require("./watch-state");
+const { Queue } = require("./queue");
 
 const MIN_NODE = 20, MIN_GIT = [2, 25];
 const ok = (name, msg) => ({ name, level: "ok", msg });
@@ -160,7 +162,18 @@ function checkTestBuilds(ctx) {
   return out;
 }
 
-const CHECKS = [checkNode, checkGit, checkConfig, checkTocSuffixes, checkVendorSource, checkStore, checkElune, checkProjects, checkLinks, checkRepos, checkEmbeds, checkTestBuilds];
+// Only for a setup that uses it: it left a log.
+function checkWatch(ctx) {
+  const s = watchState(ctx.config.store), used = fs.existsSync(path.join(ctx.config.store, "watch.log"));
+  if (!s && !used) return [];
+  const out = [!s || !s.running ? warn("watch", "not running: addon updates aren't patched again by themselves")
+    : s.trouble ? warn("watch", `running, with trouble: ${s.trouble}`) : ok("watch", `running since ${s.started}`)];
+  const open = Object.keys(new Queue(ctx).open());
+  if (open.length) out.push(warn("queue", `updates to repair: ${open.join(", ")} (run queue)`));
+  return out;
+}
+
+const CHECKS = [checkNode, checkGit, checkConfig, checkTocSuffixes, checkVendorSource, checkStore, checkElune, checkProjects, checkLinks, checkRepos, checkEmbeds, checkTestBuilds, checkWatch];
 
 // Runs every check; one that throws becomes an error finding instead of stopping the rest.
 function runChecks(ctx, checks = CHECKS) {

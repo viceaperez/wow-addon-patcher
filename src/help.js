@@ -83,6 +83,17 @@ const HELP = {
     "--force     overwrite hand edits in the game;  --partial   deploy the migrations that apply when one fails",
     "--no-check  skip the Lua check",
   ] },
+  watch: { page: "After-an-Addon-Update#letting-it-happen-by-itself-watch", text: [
+    "Keeps running. When the CurseForge app has updated a managed addon and its files have stopped changing, runs sync",
+    "on it: migrations that still apply go into the game without asking. One that doesn't, or a Lua syntax error, leaves",
+    "that addon on the new stock version and puts it in the queue. Updates made while it wasn't running are caught at start.",
+    "--settle <s>     how long the files must stay the same first (default 60);  --interval <s>   between looks (default 10)",
+    "--once           deal with the updates there are, then stop",
+    "Writes <store>/watch.log, and runs the config's notify command with a title and a text.",
+  ] },
+  queue: { page: "After-an-Addon-Update#letting-it-happen-by-itself-watch", text: [
+    "The updated addons watch couldn't finish, and why. An addon leaves the list once it is built again.",
+  ] },
   testbuild: { page: "Own-Addons-and-Libraries#test-builds-of-your-own-addon-testbuild", text: [
     "Builds an addon you develop from its repo's working tree, with the BigWigs packager, and puts it in the game in",
     "place of the installed release. Uncommitted edits are included; files git doesn't know yet are not, and are named.",
