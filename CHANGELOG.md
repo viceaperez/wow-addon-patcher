@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- `testbuild` works when `testBuilds` names a git worktree. The BigWigs packager refused those.
+
 ## v1.13 (2026-12-28)
 - `watch`: keeps running and syncs each managed addon by itself after the CurseForge app updated it, once its files have
   stopped changing. Migrations that still apply go back into the game; one that doesn't, or a Lua syntax error, leaves that
