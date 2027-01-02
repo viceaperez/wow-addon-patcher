@@ -30,7 +30,7 @@ class Context {
     return this._vendor || (this._vendor = new Vendor({ source: this.source, addonsDir: requireAddons(this.config), tocSuffixes: this.config.tocSuffixes }));
   }
   get game() {
-    return this._game || (this._game = new GameFolder({ addonsDir: requireAddons(this.config), root: this.config.root, vendor: this.vendor, repos: this.repos }));
+    return this._game || (this._game = new GameFolder({ addonsDir: requireAddons(this.config), root: this.config.root, vendor: this.vendor, repos: this.repos, ignore: this.config.ignore }));
   }
 
   get links() {

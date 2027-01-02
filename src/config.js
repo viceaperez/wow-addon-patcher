@@ -45,6 +45,9 @@ function loadConfig({ file, cwd = process.cwd(), env = process.env, allowMissing
     packager: abs(raw.packager),
     // A command `watch` runs to tell the person what it did; a title and a text are added: [path, ...arguments].
     notify: raw.notify ? [raw.notify].flat() : null,
+    // Files in AddOns that something else keeps rewriting (e.g. an addon's desktop app): ["<folder>/<file>"]. What the game
+    // holds there is never read as a change, and never written over.
+    ignore: [],
     // Environment variables that identify the session or tool making a change (first one set wins).
     sessionEnv: raw.sessionEnv || ["WAP_SESSION"],
     // Optional per-project notes file to remind about, "{key}" replaced: e.g. "docs/addons/{key}.md".
@@ -74,6 +77,10 @@ function loadConfig({ file, cwd = process.cwd(), env = process.env, allowMissing
   if (raw.links !== undefined && (typeof raw.links !== "object" || raw.links === null || Array.isArray(raw.links) ||
       Object.values(raw.links).some(t => typeof t !== "string" || !t)))
     throw new Error(`"links" in ${FILE} must be an object: { "<AddOns folder>": "<folder elsewhere>" }`);
+  const rel = v => (typeof v === "string" ? v.replace(/\\/g, "/").replace(/^\/+/, "") : "");
+  if (raw.ignore !== undefined && (!Array.isArray(raw.ignore) || raw.ignore.some(v => !/^[^/]+\/.*[^/]$/.test(rel(v)))))
+    throw new Error(`"ignore" in ${FILE} must be a list of files in AddOns: ["<addon folder>/<file>"]`);
+  cfg.ignore = (raw.ignore || []).map(rel);
   if (cfg.notify && cfg.notify.some(v => typeof v !== "string" || !v)) throw new Error(`"notify" in ${FILE} must be a command: "<path>" or ["<path>", "<argument>", ...]`);
   if (cfg.elune.some(v => typeof v !== "string" || !v)) throw new Error(`"elune" in ${FILE} must be the path of Elune's Lua interpreter`);
   cfg.elune = cfg.elune.length ? [/[\\/]/.test(cfg.elune[0]) ? abs(cfg.elune[0]) : cfg.elune[0], ...cfg.elune.slice(1)] : null;

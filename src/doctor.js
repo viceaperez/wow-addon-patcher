@@ -162,6 +162,17 @@ function checkTestBuilds(ctx) {
   return out;
 }
 
+function checkIgnored(ctx) {
+  const c = ctx.config;
+  if (!c.ignore.length || !fs.existsSync(c.addons || "")) return [];
+  const projects = ctx.store.list(), patched = new Set(projects.flatMap(p => [...ctx.game.ignoredFiles(p).patched]).map(f => f.toLowerCase()));
+  return c.ignore.map(f => {
+    if (!projects.some(p => p.folders.some(x => f.toLowerCase().startsWith(`${x.toLowerCase()}/`)))) return warn(f, "ignore: no project manages that folder");
+    if (patched.has(f.toLowerCase())) return warn(f, "ignore: has no effect, a migration changes this file");
+    return fs.existsSync(path.join(c.addons, f)) ? ok(f, "ignored") : warn(f, "ignore: not in the game");
+  });
+}
+
 // Only for a setup that uses it: it left a log.
 function checkWatch(ctx) {
   const s = watchState(ctx.config.store), used = fs.existsSync(path.join(ctx.config.store, "watch.log"));
@@ -173,7 +184,7 @@ function checkWatch(ctx) {
   return out;
 }
 
-const CHECKS = [checkNode, checkGit, checkConfig, checkTocSuffixes, checkVendorSource, checkStore, checkElune, checkProjects, checkLinks, checkRepos, checkEmbeds, checkTestBuilds, checkWatch];
+const CHECKS = [checkNode, checkGit, checkConfig, checkTocSuffixes, checkVendorSource, checkStore, checkElune, checkProjects, checkLinks, checkRepos, checkEmbeds, checkTestBuilds, checkIgnored, checkWatch];
 
 // Runs every check; one that throws becomes an error finding instead of stopping the rest.
 function runChecks(ctx, checks = CHECKS) {

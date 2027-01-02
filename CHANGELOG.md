@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.14 (2027-01-02)
+- `watch` also notices updates the addon manager didn't make (an addon's own desktop app, a hand install), by the version
+  in the `.toc` files.
+- `ignore` in the config: files in AddOns that something else keeps rewriting, such as the data file of an addon's desktop
+  app. They no longer make the addon read as "changed in game", and are never written over. `doctor` checks the list.
+
 ## v1.13 (2026-12-28)
 - `watch`: keeps running and syncs each managed addon by itself after the CurseForge app updated it, once its files have
   stopped changing. Migrations that still apply go back into the game; one that doesn't, or a Lua syntax error, leaves that

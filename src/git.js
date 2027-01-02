@@ -62,6 +62,21 @@ class Git {
     return this.run(["mktree"], { input: lines.join("\n") + "\n" });
   }
 
+  fileNames(tree) { return this.run(["ls-tree", "-r", "-z", "--name-only", tree]).split("\0").filter(Boolean); }
+  // tree with each of <files> as it is in <ref> (removed when <ref> doesn't have it).
+  replaceFiles(tree, ref, files) {
+    if (!files.length) return tree;
+    return this.withIndex(env => {
+      this.run(["read-tree", tree], { env });
+      const entries = files.map(f => {
+        const m = /^(\d+) blob (\w+)\t/.exec(this.run(["--literal-pathspecs", "ls-tree", "-z", ref, "--", f]));
+        return m ? `${m[1]} ${m[2]}\t${f}\0` : `0 ${"0".repeat(40)}\t${f}\0`; // mode 0 removes it
+      });
+      this.run(["update-index", "-z", "--index-info"], { env, input: entries.join("") });
+      return this.run(["write-tree"], { env });
+    });
+  }
+
   // Applies a patch onto <tree> and returns the new tree. Throws ApplyConflict naming the clashing files.
   applyOnto(tree, patch, o = {}) {
     const tmp = path.join(os.tmpdir(), `wap-${process.pid}-${Math.random().toString(36).slice(2)}.patch`);

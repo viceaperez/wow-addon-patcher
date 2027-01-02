@@ -25,7 +25,7 @@ them against the real one, as one CI job does. Likewise
 | `src/zip.js` | reading release zips (`adopt --stock-zip`) |
 | `src/eol.js` | matching a diff's line endings to the addon's files |
 | `src/lua.js` | the Lua syntax check with Elune |
-| `src/watcher.js`, `src/watch-state.js`, `src/queue.js` | `watch`: noticing updates and syncing them; whether it runs; what it couldn't finish |
+| `src/watcher.js`, `src/watch-state.js`, `src/queue.js` | `watch`: noticing updates (by file id or version) and syncing them; whether it runs; what it couldn't finish |
 | `src/packager.js` | test builds: running the BigWigs packager |
 | `src/links.js` | linked folders |
 | `src/repos.js`, `src/embeds.js` | repos at a ref; embedded copies |
