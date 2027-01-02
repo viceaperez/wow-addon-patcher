@@ -53,6 +53,7 @@ summary. It exits with 1 only when there's an error. It never changes anything.
 | store | not writable | |
 | each project | damaged repo, unreadable migration, state in the game unreadable | not `built`, edits not captured in any session's checkout, a lock (in use or stale), failing migrations in the last build, an active migration that mostly rewrites line breaks |
 | test builds | an addon's repo or the packager not found | |
+| ignored files | | not in the game, in no project, or changed by a migration |
 | `watch` (once used) | | not running or in trouble, updates in the queue |
 | `elune` | set but can't run, or another Lua | |
 | links, repos, embeds | link target missing, repo or ref not found | link or embed not in its expected state |
@@ -118,6 +119,7 @@ notes are on GitHub.
 | `embeds` | optional copies of a repo's files in AddOns: `{ "MyAddon/Libs/MyLib-1.0": "MyLib:MyLib-1.0" }`, or `{ "repo", "path", "ref" }` to pin one copy to another ref |
 | `testBuilds` | optional repos of your own addons, for [`testbuild`](Own-Addons-and-Libraries#test-builds-of-your-own-addon-testbuild): `{ "MyAddon": "C:/src/MyAddon" }` |
 | `notify` | optional command that [`watch`](After-an-Addon-Update#letting-it-happen-by-itself-watch) runs with a title and a text: `["<path>", "<argument>"]` |
+| `ignore` | optional files in AddOns that [something else keeps rewriting](After-an-Addon-Update#files-an-addons-own-app-rewrites-ignore): `["SomeAddon/AppData.lua"]` |
 | `packager` | the `release.sh` of the BigWigs packager, which builds them |
 
 ## Environment

@@ -17,11 +17,13 @@ const DEPLOYABLE = new Set([STATES.BUILT, STATES.COPIES_MISSING, STATES.COPIES_O
 
 class GameFolder {
   // repos: SourceRepos, for copies taken from a configured repo at a ref ("<repo>[@<ref>]:<path>").
-  constructor({ addonsDir, root, vendor, repos = null }) {
+  // ignore: files in AddOns that something else keeps rewriting (see config.js).
+  constructor({ addonsDir, root, vendor, repos = null, ignore = [] }) {
     this.dir = addonsDir;
     this.root = root;
     this.vendor = vendor;
     this.repos = repos;
+    this.ignore = ignore;
   }
   repoSource(src) { return this.repos ? this.repos.parse(src) : null; }
   folders(project) { return project.folders.filter(f => fs.existsSync(path.join(this.dir, f))); }
@@ -37,7 +39,20 @@ class GameFolder {
     return out;
   }
 
-  // The project's folders as installed, as a git tree (copied-in files left out).
+  // The configured files to ignore in this project: { ignored: Set, patched: Set } of paths, spelled as in the trees.
+  // One that a migration changes can't be ignored: the patch has to be seen and written.
+  ignoredFiles(project, tree = null) {
+    const git = project.git, vendor = git.tree("refs/heads/vendor"), build = git.tree("refs/heads/build");
+    const want = new Set(this.ignore.map(f => f.toLowerCase())), ignored = new Set(), patched = new Set();
+    if (!vendor || !project.folders.some(f => [...want].some(w => w.startsWith(`${f.toLowerCase()}/`)))) return { ignored, patched };
+    const changed = new Set(git.diffNames(vendor, build));
+    for (const f of new Set([vendor, build, tree].filter(Boolean).flatMap(t => git.fileNames(t))))
+      if (want.has(f.toLowerCase())) (changed.has(f) ? patched : ignored).add(f);
+    return { ignored, patched };
+  }
+
+  // The project's folders as installed, as a git tree (copied-in files left out). Ignored files read as the stock
+  // version we know, whatever the game holds.
   tree(project) {
     writeExclude(project);
     const git = project.git, links = this.links(project);
@@ -55,7 +70,7 @@ class GameFolder {
       });
       tree = git.replaceTop(tree, folder, sub === EMPTY_TREE ? null : sub);
     }
-    return tree;
+    return git.replaceFiles(tree, "refs/heads/vendor", [...this.ignoredFiles(project, tree).ignored]);
   }
 
   state(project) {
@@ -77,12 +92,12 @@ class GameFolder {
 
   // Makes the game hold the build. Only files some migration changes (now or at the last deploy) are written.
   deploy(project, { force = false } = {}) {
-    const st = this.state(project);
+    const st = this.state(project), { ignored } = this.ignoredFiles(project);
     if (!force && !DEPLOYABLE.has(st)) throw new Error(`${project.key} is "${st}" in the game: not deploying`);
     const git = project.git;
     const vendor = git.rev("refs/heads/vendor"), build = git.rev("refs/heads/build"), deployed = git.rev("refs/deployed");
     const files = new Set([...git.diffNames(vendor, build), ...git.diffNames(vendor, deployed), ...(force ? git.diffNames(this.tree(project), build) : [])]);
-    this.writeFrom(project, build, files);
+    this.writeFrom(project, build, [...files].filter(f => !ignored.has(f)));
     const keep = new Set(project.migrations.activeCopies().map(c => c[1]));
     for (const t of project.copyTargets()) if (!keep.has(t)) this.removeCopy(t);
     const copied = {};
@@ -97,8 +112,8 @@ class GameFolder {
   revert(project) {
     const git = project.git;
     const vendor = git.rev("refs/heads/vendor"), build = git.rev("refs/heads/build"), deployed = git.rev("refs/deployed");
-    const files = new Set([...git.diffNames(vendor, build), ...git.diffNames(vendor, deployed)]);
-    this.writeFrom(project, vendor, files);
+    const files = new Set([...git.diffNames(vendor, build), ...git.diffNames(vendor, deployed)]), { ignored } = this.ignoredFiles(project);
+    this.writeFrom(project, vendor, [...files].filter(f => !ignored.has(f)));
     for (const t of project.copyTargets()) this.removeCopy(t);
     project.setState("copies", {});
     project.setState("copy-targets", []);
@@ -133,7 +148,8 @@ class GameFolder {
       return git.run(["write-tree"], { env });
     });
     git.updateRef("refs/testbuild", git.commitTree(tree, [], `${project.key} test build ${pkg.version}`));
-    const files = git.diffNames(before, tree);
+    const { ignored } = this.ignoredFiles(project, tree);
+    const files = git.diffNames(before, tree).filter(f => !ignored.has(f) || !fs.existsSync(path.join(this.dir, f)));
     this.writeFrom(project, tree, files, pkg.dir);
     // What the game folder reads as from here on (ignore rules on this machine may hide a file).
     git.updateRef("refs/testbuild", git.commitTree(this.tree(project), [], `${project.key} test build ${pkg.version}`));

@@ -44,15 +44,17 @@ wow-addon-patcher watch          # keeps running
 wow-addon-patcher watch --once   # deal with the updates there are, then stop
 wow-addon-patcher queue          # what it couldn't finish
 ```
-- It looks at the app's list of installed addons every 10 seconds (`--interval`). When a managed addon has another file,
-  it waits until all its folders are there and nothing in them has changed for 60 seconds (`--settle`), so a half-installed
+- Every 10 seconds (`--interval`) it looks at the app's list of installed addons and at the versions in their `.toc`
+  files. When a managed addon has another file, or another version because something else updated it (an addon's own
+  desktop app, or you by hand), it waits until all its folders are there and nothing in them has changed for 60 seconds (`--settle`), so a half-installed
   update is never recorded as stock. Updates made while it wasn't running are found when it starts.
 - Then it runs `sync` on that addon. **What still applies goes into the game without asking.**
 - When a migration no longer applies, or a changed file has a Lua syntax error, the addon stays on the new stock version
   and goes into the queue with the reason. Repair it as above; it leaves the queue once it's built again. A migration
   the author has shipped is queued too, to be checked and marked `upstreamed`.
-- Only a new file from the addon manager counts. Hand edits, test builds without a new release, and addons it doesn't
-  manage are left alone. An addon you put back to stock with `revert` gets its migrations again with its next update; set
+- Only a new file from the addon manager or a new version counts. Hand edits, test builds without a new release, and
+  linked folders whose version you changed are left alone. So is an addon that something other than the addon manager
+  reinstalled with the version it had: run `sync` for that. An addon you put back to stock with `revert` gets its migrations again with its next update; set
   them to `disabled` to prevent that.
 - A project another run is using is tried again until it's free.
 - A migration can apply cleanly and still be wrong for the author's new code. The message names the ones that had to be
@@ -66,3 +68,13 @@ a text as its last two arguments:
 To have it always running on Windows, make a scheduled task that starts it when you sign in, for example with
 `conhost.exe --headless node <path to wow-addon-patcher.js> watch --config <config file>` as its action. `doctor` warns when
 it has been used here but isn't running.
+
+### Files an addon's own app rewrites (`ignore`)
+Some addons come with a desktop app that keeps writing data into the addon's folder. Every refresh would read as
+"changed in game", and `deploy` would refuse. Name such files in the config, as paths in AddOns:
+```json
+"ignore": ["SomeAddon/AppData.lua"]
+```
+What the game holds there is no longer looked at, written over (not even by `deploy --force` or `revert`) or recorded.
+A file one of your migrations changes can't be ignored; `doctor` says so. List only files whose contents are data: the
+tool won't tell you when an update changes them.

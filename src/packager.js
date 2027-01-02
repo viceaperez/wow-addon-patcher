@@ -34,6 +34,21 @@ function markVersion(dir) {
   }
 }
 
+// The packager only knows a checkout whose .git is a folder. In a git worktree it's a file, so there it gets a
+// throwaway clone with the worktree's index and its tracked files as they are on disk.
+function asCheckout(repo, fn) {
+  const at = path.join(repo, ".git");
+  if (!fs.existsSync(at) || fs.statSync(at).isDirectory()) return fn(repo);
+  const git = new Git(null), copy = fs.mkdtempSync(path.join(os.tmpdir(), "wap-checkout-"));
+  try {
+    git.run(["clone", "-q", "--shared", "--no-checkout", repo, copy]);
+    fs.copyFileSync(path.resolve(repo, git.run(["rev-parse", "--git-path", "index"], { cwd: repo })), path.join(copy, ".git", "index"));
+    for (const file of git.run(["ls-files", "-z"], { cwd: repo }).split("\0").filter(Boolean))
+      if (fs.existsSync(path.join(repo, file))) fs.cpSync(path.join(repo, file), path.join(copy, file), { recursive: true });
+    return fn(copy);
+  } finally { fs.rmSync(copy, { recursive: true, force: true }); }
+}
+
 // Packages <repo> and calls fn({ dir, folders, files, version, tocs, untracked }); dir is gone afterwards.
 // name: the addon's main folder, which the package must have.
 function withPackage({ script, repo, name, tocSuffixes }, fn) {
@@ -45,8 +60,8 @@ function withPackage({ script, repo, name, tocSuffixes }, fn) {
     // In CI the packager skips some builds; this is always a local one.
     const { GITHUB_ACTIONS, TRAVIS, ...env } = process.env;
     try {
-      execFileSync(findBash(), ["-c", SCRIPT, "packager", ...[dir, repo, script].map(p => p.split(path.sep).join("/"))],
-        { env, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
+      asCheckout(repo, from => execFileSync(findBash(), ["-c", SCRIPT, "packager", ...[dir, from, script].map(p => p.split(path.sep).join("/"))],
+        { env, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] }));
     } catch (e) {
       const lines = `${e.stdout || ""}\n${e.stderr || ""}`.replace(/\x1b\[[\d;]*m/g, "").split("\n").map(l => l.trim()).filter(Boolean);
       throw new Error(`the packager failed: ${lines.find(l => /error|unable|no git/i.test(l)) || lines.pop() || e.message.split("\n")[0]}`);

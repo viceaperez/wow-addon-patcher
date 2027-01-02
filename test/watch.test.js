@@ -130,6 +130,100 @@ test("a new file with the contents we know still gets its patches back", t => {
   assert.ok(patched(f));
 });
 
+// What an addon's own updater does: new files, and the addon manager's list stays as it was.
+function updateOutside(f, version, extra) {
+  const list = fs.readFileSync(f.manifest), { mtime } = fs.statSync(f.manifest);
+  f.installStock(version, 0, extra);
+  fs.writeFileSync(f.manifest, list);
+  fs.utimesSync(f.manifest, mtime, mtime);
+}
+
+test("an update the addon manager didn't make is noticed by its version", t => {
+  const f = setup(t), w = f.watcher();
+  assert.deepEqual(w.tick(), []);
+  updateOutside(f, "1.5.0", { "Foo/Foo.toc": ["## Title: Foo", "", "Core.lua"], "Foo/Foo_Vanilla.toc": ["## Title: Foo", "", "Core.lua"] });
+  assert.deepEqual(w.tick(), [], "tocs without a version yet");
+  updateOutside(f, "1.5.0");
+  assert.deepEqual(w.tick(), []);
+  assert.ok(f.logged.some(l => /update found \(1\.5\.0, not by the addon manager\)/.test(l)));
+  f.time += 61e3;
+  const [r] = w.tick();
+  assert.deepEqual([r.key, r.ok, r.version], ["Foo", true, "1.5.0"]);
+  assert.ok(patched(f));
+  f.time += 700e3;
+  assert.deepEqual(w.tick(), []);
+  // The addon manager's next one still counts, and so does one that doesn't apply.
+  f.update("2.0.0", 200);
+  w.tick(); f.time += 61e3;
+  assert.equal(w.tick()[0].version, "2.0.0");
+  updateOutside(f, "2.5.0", { "Foo/Core.lua": ["local other = 1"] });
+  w.tick(); f.time += 61e3;
+  assert.match(w.tick()[0].reason, /no longer applies/);
+  assert.match(f.run("queue").out, /Foo +2\.5\.0/);
+});
+
+test("a version changed by a migration, in a linked folder or by uninstalling isn't an update", t => {
+  const f = setup(t), w = f.watcher();
+  const quiet = why => { w.tick(); f.time += 700e3; assert.deepEqual(w.tick(), [], why); };
+  ok(f.run("edit", "Foo"));
+  for (const toc of ["Foo/Foo.toc", "Foo/Foo_Vanilla.toc"]) f.editLine(toc, 3, "## Version: 1.0.0-mine", f.work(toc));
+  ok(f.run("capture", "Foo", "--title", "Version"));
+  ok(f.run("deploy", "Foo"));
+  quiet("a migration's own version");
+  ok(f.run("status", "Foo"), /Foo +built \| vendor 1\.0\.0/);
+  const away = path.join(f.root, "away");
+  fs.renameSync(f.path("Foo"), away);
+  quiet("not installed");
+  fs.renameSync(away, f.path("Foo"));
+  f.link("Foo");
+  f.editLine("Foo/Foo_Vanilla.toc", 3, "## Version: 9.0.0");
+  quiet("linked");
+  assert.match(f.read("Foo/Foo_Vanilla.toc"), /9\.0\.0/);
+});
+
+test("ignored files: never a change, never written, left out of snapshots", t => {
+  const f = setup(t), data = "Foo/AppData.lua", refresh = v => f.write(data, [`return ${v}`]);
+  f.update("2.0.0", 200, { [data]: ["return 1"] });
+  ok(f.run("sync", "Foo"));
+  refresh(2);
+  assert.match(f.run("status", "Foo").out, /changed in game/);
+  f.configure({ ignore: ["foo\\appdata.lua"] }); // however it's spelled
+  ok(f.run("status", "Foo"), /Foo +built/);
+  assert.doesNotMatch(f.run("diff", "Foo", "--game", "--stat").out, /AppData/);
+  for (const cmd of [["deploy"], ["deploy", "--force"], ["revert"], ["deploy"]]) {
+    ok(f.run(cmd[0], "Foo", ...cmd.slice(1)));
+    assert.match(f.read(data), /return 2/, cmd.join(" "));
+  }
+  // Another change still shows, and is captured without it.
+  f.editLine("Foo/UI.lua", 5, "local ui5 = 'by hand'");
+  assert.match(f.run("status", "Foo").out, /changed in game/);
+  ok(f.run("capture", "Foo", "--from-game", "--title", "Hand"));
+  assert.ok(!fs.readdirSync(path.join(f.store, "Foo", "migrations")).some(m => /AppData/.test(fs.readFileSync(path.join(f.store, "Foo", "migrations", m), "utf8"))));
+  // It can keep changing while an update settles.
+  const w = f.watcher();
+  f.update("3.0.0", 300, { [data]: ["return 3"] });
+  w.tick(); f.time += 61e3; refresh(4);
+  assert.equal(w.tick()[0].ok, true);
+  assert.match(f.read(data), /return 4/);
+  ok(f.run("status", "Foo"), /Foo +built \| vendor 3\.0\.0/);
+});
+
+test("ignored files: one the stock version didn't have; one a migration changes; doctor; bad settings", t => {
+  const f = setup(t, { ignore: ["Foo/AppData.lua", "Foo/Core.lua", "Nope/x.lua"] });
+  f.write("Foo/AppData.lua", ["return 1"]);
+  ok(f.run("status", "Foo"), /Foo +built/);
+  f.editLine("Foo/Core.lua", 9, "local core9 = 'by hand'");
+  assert.match(f.run("status", "Foo").out, /changed in game/);
+  const { out } = f.run("doctor");
+  assert.match(out, /Foo\/AppData\.lua +ok: ignored/);
+  assert.match(out, /Foo\/Core\.lua +WARN: ignore: has no effect, a migration changes this file/);
+  assert.match(out, /Nope\/x\.lua +WARN: ignore: no project manages/);
+  for (const bad of ["Foo/AppData.lua", ["AppData.lua"], ["Foo/"], [3]]) {
+    f.configure({ ignore: bad });
+    fails(f.run("status"), /"ignore" in .* must be a list/);
+  }
+});
+
 test("watch --once: catches up, notifies, logs; a second watch is refused; doctor knows", async t => {
   const f = setup(t);
   const heard = path.join(f.root, "heard.txt");

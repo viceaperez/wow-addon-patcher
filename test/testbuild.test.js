@@ -143,6 +143,28 @@ test("an addon that was never released: revert removes it, its first release is 
   void src;
 });
 
+test("a test build from a git worktree: its branch, staged files and uncommitted edits", t => {
+  const { f, src } = setup(t);
+  const tree = path.join(f.root, "Foo-tree");
+  src.git("worktree", "add", "-q", "-b", "next", tree);
+  fs.writeFileSync(path.join(tree, "Core.lua"), "local a = 'worktree'\n");
+  fs.writeFileSync(path.join(tree, "Added.lua"), "local b = 1\n");
+  fs.writeFileSync(path.join(tree, "Unknown.lua"), "local c = 1\n");
+  execFileSync("git", ["-C", tree, "add", "Added.lua"], { stdio: "pipe" });
+  execFileSync("git", ["-C", tree, "rm", "-q", "--cached", "tests/a.lua"], { stdio: "pipe" });
+  const state = () => execFileSync("git", ["-C", tree, "status", "--porcelain"], { encoding: "utf8" }), before = state();
+  f.configure({ testBuilds: { Foo: "Foo-tree" } });
+  ok(f.run("adopt", "Foo"));
+  const release = snapshot(f);
+  const r = ok(f.run("testbuild", "Foo"), /test build v3\.0-test in the game/);
+  assert.match(r.out, /WARN: left out.*Unknown\.lua/);
+  assert.match(f.read("Foo/Core.lua"), /worktree/);
+  assert.ok(fs.existsSync(f.path("Foo/Added.lua")) && !fs.existsSync(f.path("Foo/Unknown.lua")));
+  assert.equal(state(), before, "the worktree is left as it was");
+  ok(f.run("revert", "Foo"));
+  assert.deepEqual(snapshot(f), release);
+});
+
 test("refusals leave the game and the store alone", t => {
   const { f, src } = setup(t, "Foo", { elune: FAKE_ELUNE });
   const before = snapshot(f);

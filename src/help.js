@@ -84,8 +84,8 @@ const HELP = {
     "--no-check  skip the Lua check",
   ] },
   watch: { page: "After-an-Addon-Update#letting-it-happen-by-itself-watch", text: [
-    "Keeps running. When the CurseForge app has updated a managed addon and its files have stopped changing, runs sync",
-    "on it: migrations that still apply go into the game without asking. One that doesn't, or a Lua syntax error, leaves",
+    "Keeps running. When a managed addon was updated, by the CurseForge app or by anything else that changes its version,",
+    "and its files have stopped changing, runs sync on it: migrations that still apply go into the game without asking. One that doesn't, or a Lua syntax error, leaves",
     "that addon on the new stock version and puts it in the queue. Updates made while it wasn't running are caught at start.",
     "--settle <s>     how long the files must stay the same first (default 60);  --interval <s>   between looks (default 10)",
     "--once           deal with the updates there are, then stop",
